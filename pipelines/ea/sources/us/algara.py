@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 
 import polars as pl
 
-from ea import raw
+from ea import names, raw
 from ea.changeset import NAMESPACE, Changeset, slug
 from ea.store import DATA, connect
 
@@ -459,6 +459,7 @@ def emit() -> Path:
                             ballot_label=f"{column.title()} nominee",
                         )
                     elif option is None:
+                        label = names.drop_null(candidate)
                         key = f"{state}:{slug(candidate)}"
                         split = NAMESAKES.get((key, year))
                         if split is not None:
@@ -470,7 +471,7 @@ def emit() -> Path:
                                 cs.renamed[str(persons[key])] = str(original)
                             if persons[key] in cs.minted:
                                 cs.add("person", id=persons[key])
-                                name(persons[key], candidate)
+                                name(persons[key], label)
                         option = cs.key("us.option", f"{contest_key}:{persons[key]}")
                         cs.add(
                             "contest_option",
@@ -478,7 +479,7 @@ def emit() -> Path:
                             contest_id=contest,
                             kind="candidate",
                             party_id=parties[column],
-                            ballot_label=candidate,
+                            ballot_label=label,
                         )
                         cs.add(
                             "candidacy",
@@ -486,7 +487,7 @@ def emit() -> Path:
                             person_id=persons[key],
                             option_id=option,
                             role="head",
-                            ballot_name=candidate,
+                            ballot_name=label,
                             is_independent=False,
                         )
                     totals[option] = int(pooled[votes].sum())
