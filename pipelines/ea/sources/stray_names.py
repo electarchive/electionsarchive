@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from ea import names
 from ea.changeset import Changeset
 from ea.store import connect
 
@@ -147,6 +148,25 @@ def emit() -> Path:
             )
             if not twin:
                 cs.add("name", entity_id=entity, text=text.strip(), lang=lang, kind=kind, is_preferred=False)
+        for name, entity, text, lang, kind, preferred, written in conn.execute(
+            r"""select distinct on (n.id) n.id, n.entity_id, n.text, n.lang, n.kind, n.is_preferred, w.text from name n
+               join changeset c on c.id = n.changeset_id and not c.scope ? 'package'
+               join person p on p.id = n.entity_id
+               join name w on w.entity_id = n.entity_id and w.text ~ '(^|\s)NULL(\s|$)' and lower(w.text) = lower(n.text)
+               where not exists (select from entity_merge m where m.entity_id = n.entity_id)
+               order by n.id, w.text = n.text desc"""
+        ).fetchall():
+            if not names.null_placeholder(written) or not (fixed := names.drop_null(written)):
+                continue
+            cs.add(
+                "name_drop",
+                name_id=name,
+                entity_id=entity,
+                text=text,
+                reason="the source's NULL for a missing given name, read as part of the name",
+            )
+            if preferred:
+                cs.add("name", entity_id=entity, text=fixed, lang=lang, kind=kind, is_preferred=True)
         staged = {str(row["name_id"]) for row in cs.rows.get("name_drop", [])}
         for name, entity, text, reason, writer in conn.execute(
             """select distinct on (n.id) n.id, n.entity_id, n.text, d.reason, c.pipeline
