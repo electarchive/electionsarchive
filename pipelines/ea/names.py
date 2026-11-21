@@ -186,3 +186,12 @@ NULL_TOKEN = re.compile(r"(?:^|(?<=\s))NULL(?=\s|$)")
 def drop_null(text: str) -> str:
     """A name without the literal NULL token some exports write for a missing part."""
     return " ".join(NULL_TOKEN.sub(" ", text).split())
+
+
+def null_placeholder(text: str) -> bool:
+    """Whether a NULL token in a name stands for a missing part. A last word NULL after Latin-script words is read as
+    a surname printed in capitals, as county results print Null."""
+    words = text.split()
+    if "NULL" not in words:
+        return False
+    return words[-1] != "NULL" or not any(re.search(r"[A-Za-z]", word) for word in words if word != "NULL")
