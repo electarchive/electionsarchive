@@ -876,6 +876,12 @@ CHECKS = {
     "fact.scheme_code_system": """select code, code_system from scheme
                                   where code_system is not null
                                     and not regexp_full_match(code_system, '[a-z][a-z0-9_]*')""",
+    "fact.name_null": """with t as (
+                           select 'name' as at, entity_id as id, text from name
+                           union all select 'contest_option', id, ballot_label from contest_option
+                           union all select 'candidacy', id, ballot_name from candidacy)
+                         select * from t where regexp_matches(text, '(^|\\s)(NULL|None|nan)(\\s|$)')
+                           and not regexp_matches(text, '(^|\\s)None of\\s')""",
     "accounting.votes_valid": """with v as (
                                    select v.result_set_id, v.unit_id,
                                           sum(value) filter (where measure = 1 and option_id is not null) as votes,
