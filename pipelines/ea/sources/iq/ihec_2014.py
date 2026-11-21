@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pymupdf
 
-from ea import raw
+from ea import names, raw
 from ea.package import Package
 from ea.sources.iq import ihec_2018
 from ea.sources.iq.ihec import COUNCIL, COUNTRY, GOVERNORATE_SCHEME, IRAQ, SOURCE, governorate_area, key
@@ -422,8 +422,9 @@ def election() -> Package:
 
 def _person(p: Package, contest: str, c: Candidate, tag: tuple[object, ...], parent: str | None, position: bool):
     person, option = key("person", 2014, *tag), key("option", 2014, *tag)
+    name = names.drop_null(c.name)
     p.add("person", id=person, gender=c.gender)
-    p.name(person, c.name, "ar", "official")
+    p.name(person, name, "ar", "official")
     p.add(
         "contest_option",
         id=option,
@@ -432,7 +433,7 @@ def _person(p: Package, contest: str, c: Candidate, tag: tuple[object, ...], par
         parent_option_id=parent,
         party_id=party(c.list),
         ballot_position=c.number,
-        ballot_label=c.name,
+        ballot_label=name,
     )
     candidacy = key("candidacy", 2014, *tag)
     p.add(
@@ -442,7 +443,7 @@ def _person(p: Package, contest: str, c: Candidate, tag: tuple[object, ...], par
         option_id=option,
         role="list_member",
         list_position=c.number if position else None,
-        ballot_name=c.name,
+        ballot_name=name,
         member_of_party_id=party(c.list),
     )
     return option, candidacy
