@@ -357,6 +357,18 @@ def emit() -> Path:
                     entity_id=id,
                     reason="No Statewide Database layer is released onto us.precinct for this precinct and day",
                 )
+        for (id,) in conn.execute(
+            r"""select a.id::text from area a join area_code c on c.area_id = a.id
+               join changeset s on s.id = c.changeset_id
+               where a.scheme_code = 'us.restricted_precinct' and s.pipeline = %s and c.code ~ '^swdb:\w+:\w+:\d{5}NULL$'
+                 and not exists (select from entity_merge m where m.entity_id = a.id)""",
+            [SOURCE],
+        ).fetchall():
+            cs.add(
+                "entity_retirement",
+                entity_id=id,
+                reason="The Statewide Database's shapefile row has no precinct id, only the text NULL",
+            )
         restricted: dict[tuple[str, str, str], str] = {}
         for (election, kind), urls in files().items():
             if election not in EMITTED:
