@@ -13,6 +13,7 @@ import langcodes
 import polars as pl
 from psycopg import sql
 
+from ea import checks
 from ea.checks import FACTS, KEYS
 from ea.raw import Artifact
 from ea.store import DATA, Connection, checkout
@@ -176,6 +177,7 @@ class Changeset:
         )
         self.retired = self.snapshot.retired
         self.defaults = self.snapshot.defaults
+        self.refused: dict[str, str] = {}
 
     def add(self, table: str, **row: object) -> None:
         rows = self.rows.setdefault(table, [])
@@ -537,7 +539,38 @@ class Changeset:
                     for option in options:
                         self.merge(option, twins[0])
 
+    def _refuse_lifeless(self) -> None:
+        rows = self.rows.get("entity_merge", [])
+        if not rows:
+            return
+        staged = {str(id) for id in self.minted} | {
+            str(value)
+            for table, listed in self.rows.items()
+            if table != "entity_merge"
+            for row in listed
+            for value in row.values()
+            if isinstance(value, UUID)
+        }
+        for table, frames in self.frames.items():
+            for frame in frames:
+                for column in frame.columns:
+                    if table != "entity_merge" and (column == "id" or column.endswith("_id")):
+                        staged |= set(frame[column].drop_nulls().cast(pl.String).to_list())
+        ends = sorted({str(row[column]) for row in rows for column in ("entity_id", "into_id")} - staged)
+        self.refused = checks.lifeless(self.conn, sql.SQL("select unnest(%s::uuid[])"), [ends])
+        if not self.refused:
+            return
+        self.rows["entity_merge"] = [
+            row for row in rows if str(row["entity_id"]) not in self.refused and str(row["into_id"]) not in self.refused
+        ]
+        sample = "; ".join(f"{id} ({why})" for id, why in list(self.refused.items())[:5])
+        print(
+            f"refused {len(rows) - len(self.rows['entity_merge']):,} merges that touch {len(self.refused):,} retired "
+            f"or empty entities: {sample}"
+        )
+
     def _tables(self) -> dict[str, pl.DataFrame]:
+        self._refuse_lifeless()
         self._answers()
         tables: dict[str, pl.DataFrame] = {}
         for table, rows in self.rows.items():
@@ -686,6 +719,10 @@ class Changeset:
         folder.mkdir(parents=True)
         for table, frame in tables.items():
             frame.write_parquet(folder / f"{table}.parquet")
+        if self.refused:
+            pl.DataFrame(list(self.refused.items()), schema=["entity", "reason"], orient="row").write_csv(
+                folder / "refused.tsv.gz", separator="\t", compression="gzip", check_extension=False
+            )
         edges = self.conn.execute(
             """select conrelid::regclass::text, confrelid::regclass::text from pg_constraint
                where contype = 'f' and connamespace = 'public'::regnamespace and conrelid <> confrelid"""

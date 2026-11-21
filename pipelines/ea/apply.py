@@ -691,6 +691,15 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
             ).format(staged)
         ).fetchone() != (False,):
             raise ValueError("a merge joins two types or targets an entity that is itself merged")
+        lifeless = checks.lifeless(
+            conn, sql.SQL("select entity_id from {0} union select into_id from {0}").format(staged)
+        )
+        if lifeless:
+            sample = "; ".join(f"{id} ({why})" for id, why in list(lifeless.items())[:10])
+            raise ValueError(
+                f"{len(lifeless):,} entities this changeset merges are retired or empty, so the data moved since it "
+                f"was built; revert it and emit it again: {sample}"
+            )
         conn.execute(sql.SQL("create index if not exists entity_merge_into on {} (into_id, entity_id)").format(staged))
         conn.execute(sql.SQL("analyze {}").format(staged))
         conn.execute(
@@ -907,8 +916,19 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
                 raise ValueError(f"{entity} is already retired by {retired}")
             retiring.setdefault(kind, []).append(entity)
         held: list[str] = []
+        orphans: list[str] = []
         for kind, ids in sorted(retiring.items(), key=lambda item: item[0] != "contest"):
             if kind == "contest":
+                orphans += [
+                    str(id)
+                    for (id,) in conn.execute(
+                        """select id from public.result_set where contest_id = any(%(ids)s::uuid[])
+                           union all select id from public.contest_option where contest_id = any(%(ids)s::uuid[])
+                           union all select y.id from public.candidacy y join public.contest_option o on o.id = y.option_id
+                           where o.contest_id = any(%(ids)s::uuid[])""",
+                        {"ids": ids},
+                    )
+                ]
                 for parent, query in (
                     ("result_set", "select k from public.result_set where contest_id = any(%s::uuid[])"),
                     ("contest_option", "select k from public.contest_option where contest_id = any(%s::uuid[])"),
@@ -970,15 +990,12 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
                    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
                    where c.contype = 'f' and c.connamespace = 'public'::regnamespace
                      and c.confrelid::regclass::text = any(%s)
-                     and c.conrelid::regclass::text not in
-                       ('name', 'note', 'external_id', 'slug', 'label', 'flag', 'search_document', 'entity_retirement',
-                        'name_drop', 'external_id_drop', 'note_drop', 'entity_subtype_drop', 'unit_area_drop',
-                        'entity_merge_drop', 'option_drop')
+                     and c.conrelid::regclass::text <> all(%s)
                      and (c.conrelid::regclass::text, a.attname) <> (%s, 'id')
                      and (c.conrelid::regclass::text, a.attname) <> ('entity_merge', 'entity_id')
                      and (c.conrelid::regclass::text, c.confrelid::regclass::text)
                        <> ('candidacy_nomination', 'candidacy')""",
-                [["entity", kind], kind],
+                [["entity", kind], list(checks.RETIREMENT_IGNORES), kind],
             ).fetchall():
                 held += [
                     f"{relation}.{column} {entity} ({rows} rows)"
@@ -1010,7 +1027,7 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
             conn.execute(
                 sql.SQL("delete from public.{} where id = any(%s::uuid[])").format(sql.Identifier(kind)), [ids]
             )
-        for owned in ("name", "slug", "external_id", "label", "search_document"):
+        for owned in checks.RETIREMENT_CLEARS:
             conn.execute(
                 sql.SQL("delete from public.{} where entity_id in (select entity_id from {})").format(
                     sql.Identifier(owned), staged
@@ -1022,6 +1039,25 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
                    where id in (select entity_id from {})"""
             ).format(staged)
         )
+        if orphans:
+            conn.execute(
+                sql.SQL(
+                    """insert into public.entity_retirement (entity_id, reason)
+                       select o.id, 'its contest was retired' from unnest(%s::uuid[]) o(id)
+                       where o.id not in (select entity_id from {}) on conflict (entity_id) do nothing"""
+                ).format(staged),
+                [orphans],
+            )
+            conn.execute(
+                """update entity set retired_by = current_setting('ea.changeset_id')::uuid
+                   where id = any(%s::uuid[]) and retired_by is null""",
+                [orphans],
+            )
+            for owned in checks.RETIREMENT_CLEARS:
+                conn.execute(
+                    sql.SQL("delete from public.{} where entity_id = any(%s::uuid[])").format(sql.Identifier(owned)),
+                    [orphans],
+                )
         _insert_absent(
             conn,
             stage,

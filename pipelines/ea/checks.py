@@ -26,6 +26,22 @@ UNFOLLOWED = {
     ("entity_retirement", "entity_id"),
     ("entity_subtype_drop", "entity_id"),
 }
+RETIREMENT_CLEARS = ("name", "slug", "external_id", "label", "search_document")
+RETIREMENT_IGNORES = (
+    *RETIREMENT_CLEARS,
+    "note",
+    "flag",
+    "citation",
+    "entity_retirement",
+    "name_drop",
+    "external_id_drop",
+    "note_drop",
+    "entity_subtype_drop",
+    "unit_area_drop",
+    "entity_merge_drop",
+    "option_drop",
+)
+LIVING = ("person", "party")
 REPLACEABLE = ("area_geometry", "area_parent", "tenure_affiliation")
 DROPPABLE = ("area_code", "area_parent", "area_geometry", "area_kind", "area_membership")
 SWEEPABLE = {
@@ -46,6 +62,73 @@ SWEEPABLE = {
 }
 TIMEOUT = "20min"
 RULES = Draft7Validator(json.loads((ROOT / "packages" / "engine" / "rules.schema.json").read_text()))
+
+
+def holders(conn: Connection, kinds: list[str]) -> list[tuple[str, str]]:
+    return conn.execute(
+        """select distinct c.conrelid::regclass::text, a.attname from pg_constraint c
+           join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+           where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+             and c.confrelid::regclass::text = any(%s) and c.conrelid::regclass::text <> all(%s)
+             and a.attname <> 'id' and c.conrelid::regclass::text <> 'entity_merge'
+           order by 1, 2""",
+        [kinds, list(RETIREMENT_IGNORES)],
+    ).fetchall()
+
+
+def lifeless(conn: Connection, ids: sql.Composable, params: list[object] | None = None) -> dict[str, str]:
+    conn.execute("drop table if exists lifeless_ids")
+    conn.execute(
+        "create temporary table lifeless_ids (id uuid primary key, kind text, held boolean not null default false)"
+    )
+    conn.execute(
+        sql.SQL("insert into lifeless_ids (id) select distinct x.id from ({}) x(id) where x.id is not null").format(
+            ids
+        ),
+        params,
+    )
+    conn.execute("update lifeless_ids t set kind = e.type::text from entity e where e.id = t.id")
+    conn.execute("analyze lifeless_ids")
+    reasons = [(id, "no entity row") for (id,) in conn.execute("select id from lifeless_ids where kind is null")] + [
+        (id, f"retired by {retired}")
+        for id, retired in conn.execute(
+            "select t.id, e.retired_by from lifeless_ids t join entity e on e.id = t.id where e.retired_by is not null"
+        )
+    ]
+    kinds = [
+        str(kind)
+        for (kind,) in conn.execute(
+            "select distinct kind from lifeless_ids where kind is not null and to_regclass('public.' || kind) is not null"
+        )
+    ]
+    for kind in kinds:
+        reasons += [
+            (id, f"no {kind} row")
+            for (id,) in conn.execute(
+                sql.SQL(
+                    "select t.id from lifeless_ids t where t.kind = %s and not exists (select from {} s where s.id = t.id)"
+                ).format(sql.Identifier(kind)),
+                [kind],
+            )
+        ]
+    for kind in [kind for kind in kinds if kind in LIVING]:
+        for relation, column in [("name", "entity_id"), *holders(conn, ["entity", kind])]:
+            conn.execute(
+                sql.SQL(
+                    """update lifeless_ids t set held = true where t.kind = %s and not t.held
+                       and exists (select from {} r where r.{} = t.id)"""
+                ).format(sql.Identifier(relation), sql.Identifier(column)),
+                [kind],
+            )
+        reasons += [
+            (id, f"this {kind} has no name and nothing references it")
+            for (id,) in conn.execute("select id from lifeless_ids where kind = %s and not held", [kind])
+        ]
+    found: dict[str, str] = {}
+    for id, why in reasons:
+        found.setdefault(str(id), why)
+    conn.execute("drop table lifeless_ids")
+    return found
 
 
 def references(conn: Connection) -> list[tuple[str, str, str]]:

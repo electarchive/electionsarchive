@@ -21,7 +21,7 @@ import duckdb
 import polars as pl
 from psycopg import Connection, errors, sql
 
-from ea import covers, search, store, touched
+from ea import checks, covers, search, store, touched
 from ea.apply import DERIVED_IDS, MERGE_LOCK, _follow, _not_null, _refuse_merged, _rollup, _survivors
 from ea.changeset import Changeset, Snapshot
 from ea.checks import MERGE_DELETES, RULES, merged
@@ -1567,6 +1567,9 @@ def _facts(
         "and c.scope->>'package' <> {k})"
     ).format(p=sql.Literal(polity), k=sql.Literal(key))
     for table in reversed(TABLES):
+        if table == "entity_retirement":
+            counts.setdefault(table, [0, 0])[1] = _reword(conn, staged, owned)
+            continue
         try:
             with conn.transaction():
                 counts.setdefault(table, [0, 0])[1] = _drop(conn, table, staged, owned)
@@ -1646,6 +1649,7 @@ def _facts(
                 )
             )
         counts.setdefault(table, [0, 0])[0] = written
+    counts.setdefault("entity_retirement", [0, 0])[1] += _revive(conn, staged)
     retire: dict[str, tuple[str, list[str]]] = {}
     for table in deferred:
         if table in staged:
@@ -1692,6 +1696,119 @@ def _facts(
         deferred,
         retire,
     )
+
+
+def _kinds(conn: Connection) -> list[str]:
+    return [
+        str(kind)
+        for (kind,) in conn.execute("select unnest(enum_range(null::entity_type))::text")
+        if TABLES.get(str(kind), (None,))[0] == ("id",)
+    ]
+
+
+def _reword(conn: Connection, staged: dict[str, tuple[str, list[str]]], owned: list[str]) -> int:
+    if "entity_retirement" not in staged:
+        return 0
+    return conn.execute(
+        sql.SQL(
+            """delete from entity_retirement t where t.changeset_id = any(%s::uuid[])
+               and exists (select from {} s where s.entity_id = t.entity_id and s.reason <> t.reason)"""
+        ).format(sql.Identifier(staged["entity_retirement"][0])),
+        [owned],
+    ).rowcount
+
+
+def _revive(conn: Connection, staged: dict[str, tuple[str, list[str]]]) -> int:
+    kinds = [kind for kind in _kinds(conn) if kind in staged]
+    retiring = "entity_retirement" in staged
+    if retiring:
+        conn.execute(
+            sql.SQL(
+                """update entity set retired_by = current_setting('ea.changeset_id')::uuid
+                   where retired_by is null and id in (select entity_id from {})"""
+            ).format(sql.Identifier(staged["entity_retirement"][0]))
+        )
+    if not kinds:
+        return 0
+    conn.execute("drop table if exists pkg_revive")
+    conn.execute(
+        sql.SQL(
+            """create temporary table pkg_revive as select e.id from entity e
+               where e.retired_by is not null and e.id in ({}){}"""
+        ).format(
+            sql.SQL(" union all ").join(
+                sql.SQL("select id from {}").format(sql.Identifier(staged[kind][0])) for kind in kinds
+            ),
+            sql.SQL(" and e.id not in (select entity_id from {})").format(
+                sql.Identifier(staged["entity_retirement"][0])
+            )
+            if retiring
+            else sql.SQL(""),
+        )
+    )
+    revived = conn.execute("delete from entity_retirement where entity_id in (select id from pkg_revive)").rowcount
+    conn.execute("delete from note where kind = 'retired' and entity_id in (select id from pkg_revive)")
+    back = conn.execute("update entity set retired_by = null where id in (select id from pkg_revive)").rowcount
+    conn.execute("drop table pkg_revive")
+    if back:
+        print(f"{back:,} retired entities the package declares again are live again", flush=True)
+    return revived
+
+
+def _bury(conn: Connection, loaded: list[Loaded]) -> None:
+    """Retire the entities a package's earlier versions minted whose rows its new version no longer declares.
+
+    A load deletes a dropped entity's subtype row, names, and other rows, but the `entity` row stays. Unretired, it
+    looks live to the merge emitters and any query that only checks `retired_by`, so it is retired here under the
+    load's changeset unless a row outside its identity still references it.
+    """
+    kinds = _kinds(conn)
+    holders = checks.holders(conn, ["entity"])
+    for item in loaded:
+        conn.execute("select set_config('ea.changeset_id', %s, true)", [item.changeset_id])
+        conn.execute("drop table if exists pkg_bury")
+        conn.execute(
+            """create temporary table pkg_bury as select e.id, e.type::text as kind from entity e
+               where e.changeset_id = any(%s::uuid[]) and e.retired_by is null and e.type::text = any(%s)""",
+            [[*item.owned, item.changeset_id], kinds],
+        )
+        conn.execute("alter table pkg_bury add primary key (id)")
+        for kind in kinds:
+            conn.execute(
+                sql.SQL(
+                    "delete from pkg_bury b where b.kind = %s and exists (select from {} t where t.id = b.id)"
+                ).format(sql.Identifier(kind)),
+                [kind],
+            )
+        conn.execute("delete from pkg_bury b where exists (select from entity_merge m where m.entity_id = b.id)")
+        held = conn.execute(
+            "delete from pkg_bury b where exists (select from entity_merge m where m.into_id = b.id)"
+        ).rowcount
+        for relation, column in holders:
+            held += conn.execute(
+                sql.SQL("delete from pkg_bury b where exists (select from {} r where r.{} = b.id)").format(
+                    sql.Identifier(relation), sql.Identifier(column)
+                )
+            ).rowcount
+        added = conn.execute(
+            """insert into entity_retirement (entity_id, reason) select id, %s from pkg_bury
+               on conflict (entity_id) do nothing""",
+            [f"no longer in package {item.key} (v{item.version})"],
+        ).rowcount
+        conn.execute(
+            """update entity set retired_by = current_setting('ea.changeset_id')::uuid
+               where id in (select id from pkg_bury)"""
+        )
+        for table in (*checks.RETIREMENT_CLEARS, "citation"):
+            conn.execute(
+                sql.SQL("delete from {} where entity_id in (select id from pkg_bury)").format(sql.Identifier(table))
+            )
+        conn.execute("drop table pkg_bury")
+        item.counts.setdefault("entity_retirement", [0, 0])[0] += added
+        if held:
+            print(
+                f"{item.key}: kept {held:,} entities it no longer declares that other rows still reference", flush=True
+            )
 
 
 def _retire(conn: Connection, loaded: list[Loaded]) -> None:
@@ -1983,6 +2100,7 @@ def load(conn: Connection, items: list[tuple[Path, dict[str, object]]], meter: M
             steps = [_step(meter, "facts")]
             if loaded:
                 _retire(conn, loaded)
+                _bury(conn, loaded)
                 steps.append(_step(meter, "retire"))
                 steps += _derive(conn, loaded, meter)
                 _verify(conn, loaded)
