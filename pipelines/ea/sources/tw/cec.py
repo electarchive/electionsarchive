@@ -267,7 +267,7 @@ def county_rows(name: str, data: bytes) -> list[dict[str, object]]:
             {
                 "county": county,
                 "district": district,
-                "village": village,
+                "village": "" if village == "NULL" else village,
                 "station": code,
                 "votes": values,
                 "valid": tail[0],
@@ -298,7 +298,7 @@ def single_rows(name: str, data: bytes, count: int, late: bool) -> list[dict[str
             {
                 "county": county,
                 "district": district,
-                "village": village,
+                "village": "" if village == "NULL" else village,
                 "station": station,
                 "votes": votes,
                 "valid": valid,
@@ -400,7 +400,8 @@ def geo() -> Package:
         for row in stations(day).select("county", "district", "village").unique().iter_rows(named=True):
             counties.add(row["county"])
             townships.add((row["county"], row["district"]))
-            villages.add((row["county"], row["district"], row["village"]))
+            if row["village"]:
+                villages.add((row["county"], row["district"], row["village"]))
     districts: set[tuple[int, str, int]] = set()
     for day in leg_days():
         for row in leg_station_rows(day).iter_rows(named=True):
@@ -701,7 +702,12 @@ def president(day: str) -> Package:
         code="code",
         area_relation=pl.lit("within"),
         area_id=pl.struct("county", "district", "village").map_elements(
-            lambda row: area("tw.village", row["county"], row["district"], row["village"]), return_dtype=pl.String
+            lambda row: (
+                area("tw.village", row["county"], row["district"], row["village"])
+                if row["village"]
+                else area("tw.township", row["county"], row["district"])
+            ),
+            return_dtype=pl.String,
         ),
         kind=pl.lit("standard"),
     )
