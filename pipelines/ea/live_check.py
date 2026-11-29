@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -639,7 +640,8 @@ def board_view() -> int:
 def against_source(feed: str, params: dict, chamber: str, doc: dict, adapter: ModuleType) -> list[tuple[str, str, str]]:
     try:
         http = adapter.client(params.get("proxy"))
-        live = adapter.tally(json.loads(adapter.get(http, adapter.scope_url(adapter.NATION, chamber, 30)))["scope"])
+        page = json.loads(adapter.get(http, adapter.scope_url(adapter.NATION, chamber, 30)))
+        live = adapter.tally(page["scope"])
     except Exception as error:
         return [("yellow", f"source {feed} {chamber}", f"official backend unreachable: {error}"[:160])]
     stored = doc["nation"]
@@ -651,19 +653,71 @@ def against_source(feed: str, params: dict, chamber: str, doc: dict, adapter: Mo
                 f"official update {live.get('sent')} is newer than the stored {stored.get('sent')}",
             )
         ]
-    fields = ("tables_counted", "votes", "valid", "blank", "null", "abstention", "counted_share", "turnout")
-    wrong = [f"{f} {stored.get(f)} vs {live.get(f)}" for f in fields if stored.get(f) != live.get(f)]
-    theirs = {o["code"]: (o["votes"], o["seats"]) for o in live["options"]}
-    ours = {o["code"]: (o["votes"], o["seats"]) for o in stored["options"]}
-    if theirs != ours:
-        wrong.append(f"{sum(1 for k in theirs.keys() | ours.keys() if theirs.get(k) != ours.get(k))} parties differ")
-    return [
+    wrong = differences("nation", stored, live)
+    districts = {d["code"]: d for d in doc["districts"]}
+    compared = 0
+    for row in page.get("mapa") or []:
+        theirs = adapter.tally(row)
+        ours = districts.get(theirs["code"])
+        if ours is None:
+            wrong.append(f"{theirs['code']} missing")
+        elif ours.get("sent") == theirs.get("sent"):
+            compared += 1
+            wrong += differences(theirs["code"], ours, theirs)
+    rows = [
         (
             verdict(not wrong),
             f"source {feed} {chamber}",
-            "; ".join(wrong) or f"update {live.get('sent')} matches field by field",
+            "; ".join(wrong[:6])
+            or f"update {live.get('sent')} matches field by field in the nation and {compared} provinces",
         )
     ]
+    counted = [row for row in page.get("mapa") or [] if (adapter.tally(row).get("votes") or 0) > 0]
+    if counted:
+        row = random.choice(counted)
+        scope = row["id"]["scopeId"]
+        units = json.loads(adapter.get(http, adapter.scope_url(scope, chamber, 90))).get("mapa") or []
+        stored_units = conn_units(feed, chamber, row["codigo"])
+        mine = {u["code"]: u for u in stored_units}
+        bad: list[str] = []
+        same = 0
+        for unit in units:
+            theirs = adapter.tally(unit)
+            ours = mine.get(theirs["code"])
+            if ours is None:
+                bad.append(f"{theirs['code']} missing")
+            elif ours.get("sent") == theirs.get("sent"):
+                same += 1
+                bad += differences(theirs["code"], ours, theirs)
+        rows.append(
+            (
+                verdict(not bad),
+                f"source {feed} {chamber} {row['codigo']} municipalities",
+                "; ".join(bad[:6]) or f"{same} of {len(units)} municipalities on the same update match field by field",
+            )
+        )
+    return rows
+
+
+FIELDS = ("tables_counted", "votes", "valid", "blank", "null", "abstention", "counted_share", "turnout", "electorate")
+
+
+def differences(name: str, ours: dict, theirs: dict) -> list[str]:
+    wrong = [f"{name} {f} {ours.get(f)} vs {theirs.get(f)}" for f in FIELDS if ours.get(f) != theirs.get(f)]
+    a = {o["code"]: (o["votes"], o["seats"]) for o in theirs["options"]}
+    b = {o["code"]: (o["votes"], o["seats"]) for o in ours["options"]}
+    if a != b:
+        wrong.append(f"{name}: {sum(1 for k in a.keys() | b.keys() if a.get(k) != b.get(k))} parties differ")
+    return wrong
+
+
+def conn_units(feed: str, chamber: str, code: str) -> list[dict]:
+    with connect() as conn:
+        found = conn.execute(
+            "select doc->'units' from live.board where feed_id = %s and key = %s order by as_of desc limit 1",
+            [feed, f"{chamber}/{code}"],
+        ).fetchone()
+    return found[0] if found is not None and found[0] else []
 
 
 def against_pages(feed: str, chamber: str, doc: dict) -> list[tuple[str, str, str]]:
