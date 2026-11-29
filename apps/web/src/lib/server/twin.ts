@@ -4,6 +4,7 @@ import { error, isHttpError, isRedirect, redirect } from "@sveltejs/kit";
 import type { Column, Counts, Tier } from "#lib/coverage.js";
 import type { Counted } from "#lib/server/counted.js";
 import type { Counting } from "#lib/server/counting.js";
+import type { BoardPage } from "#lib/server/live-boards.js";
 import { tally } from "#lib/atlas/electors.js";
 import { ending, partyOn, segments, stand } from "#lib/caucus.js";
 import {
@@ -44,7 +45,6 @@ import {
 } from "#lib/format.js";
 import { caveatLabel, figure, figureLabel } from "#lib/indices.js";
 import { dated } from "#lib/live/format.js";
-import { boardPage, isBoard, type BoardPage } from "#lib/server/live-boards.js";
 import methodology from "#lib/live/methodology.json";
 import { odds } from "#lib/live/nation.js";
 import { sum } from "#lib/live/standing.js";
@@ -57,6 +57,7 @@ import { getLocale } from "#lib/paraglide/runtime.js";
 import { era } from "#lib/party.js";
 import { AFFILIATIONS, formerly, RELATIONS } from "#lib/relations.js";
 import { counting, liveOf } from "#lib/server/counting.js";
+import { boardPage, isBoard } from "#lib/server/live-boards.js";
 import {
   archive,
   atlasPage,
@@ -4885,28 +4886,55 @@ function boardMarkdown(data: BoardPage, link: Link) {
       data.election.polity.toUpperCase(),
     ) ?? data.election.polity.toUpperCase();
   const clock = new Intl.DateTimeFormat(getLocale(), {
-    dateStyle: "medium",
     timeStyle: "short",
     timeZone: data.election.timeZone,
   });
-  const share = (value: number | null) =>
-    value == null ? "" : percent(value / 100, 2);
+  const day = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${data.election.date}T12:00:00Z`));
+  const share = (value: number | null, digits = 2) =>
+    value == null ? "–" : percent(value / 100, digits);
+  const shift = (now: number | null, before: number | null) =>
+    now == null || before == null ? "–" : points((now - before) / 100, 1);
+  const seatShift = (now: number, before: number | null) => {
+    if (before == null) {
+      return "–";
+    }
+    const delta = now - before;
+    return delta === 0
+      ? "="
+      : `${delta > 0 ? "+" : "−"}${count(Math.abs(delta))}`;
+  };
+  const named = (short: string, name: string | null) =>
+    name == null || name.toLocaleLowerCase() === short.toLocaleLowerCase()
+      ? short
+      : `${short} (${name})`;
+  const isLists = data.chamber.by === "lists";
+  const progress = data.progress;
+  const previousYear =
+    progress?.previousElection == null
+      ? null
+      : `20${progress.previousElection.split("-", 2)[1] ?? ""}`;
   const lines = [
     `# ${m.tally_title({ place })}`,
-    `${data.chamber.name}. ${m.tally_provisional()}. ${data.chambers
-      .map((chamber) => link(chamber.name, `live/${chamber.path}`))
-      .join(" · ")}`,
+    data.chambers
+      .map((chamber) =>
+        chamber.key === data.chamber.key
+          ? `**${chamber.name}** (${count(chamber.seats)})`
+          : `${link(chamber.name, `live/${chamber.path}`)} (${count(chamber.seats)})`,
+      )
+      .join(" · "),
     [
+      m.tally_dateline({ date: day }),
       data.fetchedAt == null
         ? null
-        : m.tally_updated({ time: clock.format(new Date(data.fetchedAt)) }),
-      m.tally_source({ publisher: data.election.publisher }),
-      data.election.url,
+        : m.tally_updated_in({ time: clock.format(new Date(data.fetchedAt)) }),
+      `${m.tally_source({ publisher: data.election.publisher })}: ${data.election.url}`,
     ]
       .filter((line) => line != null)
-      .join(". "),
+      .join(" "),
   ];
-  const progress = data.progress;
   if (!data.isShown) {
     return [...lines, m.tally_paused()];
   }
@@ -4916,6 +4944,32 @@ function boardMarkdown(data: BoardPage, link: Link) {
       m.tally_waiting({ time: clock.format(new Date(data.election.closes)) }),
     ];
   }
+  const hasBefore =
+    previousYear != null &&
+    data.parties.some((party) => party.previousSeats != null);
+  const isProjectedShown = data.parties.some(
+    (party) => party.projected !== party.seats,
+  );
+  let allocated = 0;
+  for (const party of data.parties) {
+    allocated += party.seats;
+  }
+  const closest = data.districts
+    .flatMap((district) =>
+      district.last == null ? [] : [{ district, last: district.last }],
+    )
+    .toSorted(
+      (a, b) =>
+        (a.last.share ?? Infinity) - (b.last.share ?? Infinity) ||
+        a.last.needs - b.last.needs,
+    );
+  const communities = Map.groupBy(
+    data.districts.toSorted((a, b) => a.name.localeCompare(b.name, "es")),
+    (district) => district.community,
+  )
+    .entries()
+    .toArray()
+    .toSorted(([a], [b]) => a.localeCompare(b, "es"));
   return [
     ...lines,
     table(
@@ -4928,69 +4982,194 @@ function boardMarkdown(data: BoardPage, link: Link) {
       ],
       [
         [
-          share(progress.counted),
-          share(progress.turnout) +
-            (progress.previousTurnout == null
-              ? ""
-              : ` (${share(progress.previousTurnout)} ${progress.previousElection ?? ""})`),
+          [
+            share(progress.counted),
+            progress.tables == null || progress.tablesCounted == null
+              ? null
+              : `(${m.tally_tables_counted({
+                  counted: count(progress.tablesCounted),
+                  total: count(progress.tables),
+                })})`,
+          ]
+            .filter((part) => part != null)
+            .join(" "),
+          [
+            share(progress.turnout),
+            progress.previousTurnout == null || previousYear == null
+              ? null
+              : `(${m.tally_turnout_change({
+                  change: shift(progress.turnout, progress.previousTurnout),
+                  year: previousYear,
+                })})`,
+          ]
+            .filter((part) => part != null)
+            .join(" "),
           count(progress.votes ?? 0),
           count(progress.blank ?? 0),
           count(progress.null ?? 0),
         ],
       ],
     ),
-    `## ${m.tally_projected_seats()}`,
-    m.tally_projected_note(),
-    ...(data.mismatches.length > 0
-      ? [m.tally_mismatch({ count: count(data.mismatches.length) })]
-      : []),
+    `## ${m.tally_seats_title()}`,
+    [
+      m.tally_seats_allocated({
+        seats: count(allocated),
+        total: count(data.chamber.seats),
+      }),
+      isLists
+        ? m.tally_majority({
+            seats: count(Math.floor(data.chamber.seats / 2) + 1),
+          })
+        : null,
+    ]
+      .filter((part) => part != null)
+      .join(". ") + ".",
+    [
+      isLists ? m.tally_seats_note() : m.tally_seats_note_senate(),
+      data.mismatches.length > 0
+        ? m.tally_mismatch({ count: count(data.mismatches.length) })
+        : m.tally_engine_agrees(),
+    ].join(" "),
     table(
       [
         m.tally_party(),
-        m.tally_votes(),
-        m.tally_share(),
-        m.tally_official_seats(),
-        m.tally_projected(),
-        m.tally_change(),
-      ],
-      data.parties.map((party) => [
-        party.name === party.short
-          ? party.short
-          : `${party.short} (${party.name})`,
-        count(party.votes),
-        share(party.share),
-        count(party.seats),
-        count(party.projected),
-        party.previousSeats == null
-          ? ""
-          : `${party.seats - party.previousSeats > 0 ? "+" : ""}${count(party.seats - party.previousSeats)}`,
-      ]),
-    ),
-    m.tally_majority({ seats: count(Math.floor(data.chamber.seats / 2) + 1) }),
-    `## ${m.tally_districts()}`,
-    table(
-      [
-        m.tally_district(),
-        m.tally_counted(),
+        ...(isLists
+          ? [
+              m.tally_votes(),
+              m.tally_share(),
+              ...(hasBefore
+                ? [m.tally_share_change({ year: previousYear })]
+                : []),
+            ]
+          : []),
         m.tally_seats(),
-        m.tally_leader(),
-        m.tally_official_seats(),
+        ...(hasBefore ? [m.tally_seat_change({ year: previousYear })] : []),
+        ...(isProjectedShown ? [m.tally_projected()] : []),
       ],
-      data.districts.map((district) => [
-        district.name,
-        share(district.counted),
-        count(district.magnitude),
-        district.leader?.short ?? "",
-        district.parties
-          .filter((party) => party.seats > 0 || party.projected > 0)
-          .map((party) =>
-            party.projected === party.seats
-              ? `${party.short} ${count(party.seats)}`
-              : `${party.short} ${count(party.seats)} (${m.tally_projected()} ${count(party.projected)})`,
-          )
-          .join(", "),
-      ]),
+      data.parties
+        .filter((party) => party.votes > 0 || party.seats > 0)
+        .map((party) => [
+          named(party.short, party.name),
+          ...(isLists
+            ? [
+                count(party.votes),
+                share(party.share),
+                ...(hasBefore ? [shift(party.share, party.previousShare)] : []),
+              ]
+            : []),
+          count(party.seats),
+          ...(hasBefore ? [seatShift(party.seats, party.previousSeats)] : []),
+          ...(isProjectedShown ? [count(party.projected)] : []),
+        ]),
     ),
+    `## ${m.tally_close_title()}`,
+    isLists ? m.tally_close_note() : m.tally_close_note_senate(),
+    closest.length === 0
+      ? m.tally_close_empty()
+      : table(
+          [
+            m.tally_district(),
+            m.tally_close_holder(),
+            m.tally_close_next(),
+            m.tally_close_needs(),
+            m.tally_close_share(),
+            m.tally_counted(),
+          ],
+          closest.map(({ district, last }) => [
+            district.name,
+            named(last.holder.short, last.holder.name),
+            named(last.challenger.short, last.challenger.name),
+            count(last.needs),
+            share(last.share),
+            share(district.counted, 1),
+          ]),
+        ),
+    `## ${m.tally_districts()}`,
+    ...communities.flatMap(([community, districts]) => [
+      `### ${community}`,
+      ...districts.flatMap((district) => {
+        const won = district.parties
+          .filter((party) => party.seats > 0)
+          .toSorted((a, b) => b.seats - a.seats || b.votes - a.votes)
+          .map((party) => `${party.short} ${count(party.seats)}`)
+          .join(", ");
+        const summary = [
+          `${m.tally_district_seats({ seats: count(district.magnitude) })}.`,
+          `${m.tally_counted()} ${share(district.counted, 1)}.`,
+          (district.counted ?? 0) === 0
+            ? null
+            : m.tally_district_turnout({ share: share(district.turnout) }),
+          (district.counted ?? 0) === 0 ||
+          district.previousTurnout == null ||
+          previousYear == null
+            ? null
+            : m.tally_district_turnout_before({
+                share: share(district.previousTurnout),
+                year: previousYear,
+              }),
+          won === "" ? null : `${m.tally_seats()}: ${won}.`,
+          district.last == null
+            ? null
+            : `${m.tally_last_line({
+                holder: district.last.holder.short,
+                challenger: district.last.challenger.short,
+                votes: count(district.last.needs),
+              })}.`,
+        ]
+          .filter((part) => part != null)
+          .join(" ");
+        if ((district.counted ?? 0) === 0) {
+          return [`#### ${district.name}`, summary];
+        }
+        return [
+          `#### ${district.name}`,
+          summary,
+          isLists
+            ? table(
+                [
+                  m.tally_party(),
+                  m.tally_votes(),
+                  m.tally_share(),
+                  ...(hasBefore
+                    ? [m.tally_share_change({ year: previousYear })]
+                    : []),
+                  m.tally_seats(),
+                  ...(hasBefore
+                    ? [m.tally_seat_change({ year: previousYear })]
+                    : []),
+                ],
+                district.parties
+                  .filter((party) => party.votes > 0 || party.seats > 0)
+                  .map((party) => [
+                    party.short,
+                    count(party.votes),
+                    share(party.share),
+                    ...(hasBefore
+                      ? [shift(party.share, party.previousShare)]
+                      : []),
+                    count(party.seats),
+                    ...(hasBefore
+                      ? [seatShift(party.seats, party.previousSeats)]
+                      : []),
+                  ]),
+              )
+            : table(
+                [
+                  m.tally_candidate(),
+                  m.tally_party(),
+                  m.tally_votes(),
+                  m.tally_elected(),
+                ],
+                district.candidates.map((candidate) => [
+                  candidate.name,
+                  candidate.short,
+                  count(candidate.votes),
+                  candidate.isElected ? "✓" : "",
+                ]),
+              ),
+        ];
+      }),
+    ]),
   ];
 }
 
