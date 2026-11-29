@@ -44,7 +44,7 @@
               item.bundle,
               item.part,
               ...item.parquet.map((file) => file.file),
-              item.csv?.file ?? "",
+              ...item.csv.map((file) => file.file),
             ].some((text) => fold(text).includes(needle)),
           );
           return items.length === 0 ? [] : [{ ...group, items }];
@@ -217,17 +217,21 @@
                         ></a
                       >
                     {/each}
-                    {#if item.csv != null}
+                    {#each item.csv as file, index (file.file)}
                       <a
-                        href={href(item.csv.file)}
-                        title="{item.csv.file}, SHA-256 {item.csv.sha256}"
+                        href={href(file.file)}
+                        title="{file.file}, SHA-256 {file.sha256}"
                         class="inline-flex items-baseline gap-1.5 underline decoration-border underline-offset-4 hover:decoration-foreground"
-                        ><span class="font-semibold">{NAMES.csv}</span><span
+                        ><span class="font-semibold"
+                          >{NAMES.csv}{item.csv.length > 1
+                            ? ` ${index + 1}/${item.csv.length}`
+                            : ""}</span
+                        ><span
                           class="font-figures text-muted-foreground tabular-nums"
-                          >{bytes(item.csv.bytes)}</span
+                          >{bytes(file.bytes)}</span
                         ></a
                       >
-                    {/if}
+                    {/each}
                   </span>
                 </li>
               {/each}

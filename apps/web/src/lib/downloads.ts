@@ -110,7 +110,7 @@ export type FileGroup = {
     part: string;
     rows: number;
     parquet: Array<ReleaseFile>;
-    csv: ReleaseFile | null;
+    csv: Array<ReleaseFile>;
   }>;
 };
 
@@ -142,33 +142,20 @@ export function groupFiles(files: Array<ReleaseFile>) {
     group.files += 1;
     let item = group.items.find((entry) => entry.key === key);
     if (item == null) {
-      item = {
-        key,
-        bundle: file.bundle,
-        part,
-        rows: 0,
-        parquet: [],
-        csv: null,
-      };
+      item = { key, bundle: file.bundle, part, rows: 0, parquet: [], csv: [] };
       group.items.push(item);
     }
     if (format === "csv") {
-      item.csv = file;
-      item.rows = file.rows;
+      item.csv.push(file);
     } else {
       item.parquet.push(file);
-      if (!csvs.has(`${file.bundle}|${file.table}|${part}`)) {
-        item.rows += file.rows;
-      }
     }
   }
   const groups = [...tables.values()];
   for (const group of groups) {
     for (const item of group.items) {
-      if (item.csv == null && item.rows === 0) {
-        for (const file of item.parquet) {
-          item.rows += file.rows;
-        }
+      for (const file of item.csv.length > 0 ? item.csv : item.parquet) {
+        item.rows += file.rows;
       }
       group.rows += item.rows;
     }

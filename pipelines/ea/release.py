@@ -132,6 +132,7 @@ CAST = {"USER-DEFINED", "ARRAY", "jsonb", "boolean"}
 MIN_ROWS = 2_000_000
 GEOMETRY_SOFT = 256 << 20
 PART_BYTES = 512 << 20
+CSV_BYTES = 3 << 29
 MAX_BYTES = 2 << 30
 MAX_FILES = 1000
 
@@ -233,22 +234,32 @@ class Writer:
             query,
             sql.SQL(", ").join(sql.SQL("q.{}").format(sql.Identifier(name)) for name in order),
         )
-        csv = self.folder / f"{stem}.csv.gz"
         pieces: list[Path] = []
+        csvs: list[Path] = []
+        counts: list[int] = []
         header = b""
         size = 0
         file = None
-        with (
-            csv.open("wb") as raw,
-            gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=raw, mtime=0) as target,
-            self.conn.cursor().copy(select) as copy,
-        ):
+        raw = None
+        target = None
+        with self.conn.cursor().copy(select) as copy:
             for chunk in copy:
                 data = bytes(chunk)
-                target.write(data)
                 if not header:
                     header = data
                     continue
+                if raw is None or target is None or raw.tell() >= CSV_BYTES:
+                    if target is not None and raw is not None:
+                        target.close()
+                        raw.close()
+                    path = self.folder / f".{stem}.{len(csvs) + 1}.csv.gz"
+                    raw = path.open("wb")
+                    target = gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=raw, mtime=0)
+                    target.write(header)
+                    csvs.append(path)
+                    counts.append(0)
+                target.write(data)
+                counts[-1] += 1
                 if file is None or size >= PART_BYTES:
                     if file is not None:
                         file.close()
@@ -260,8 +271,10 @@ class Writer:
                 size += len(data)
         if file is not None:
             file.close()
+        if target is not None and raw is not None:
+            target.close()
+            raw.close()
         if not pieces:
-            csv.unlink()
             return 0
         schema = {name: kind for name, _, kind in columns}
         total = 0
@@ -278,9 +291,11 @@ class Writer:
             self._record(parquet, bundle, table, name, rows)
             total += rows
         _mem(stem)
-        self._record(csv, bundle, table, part, total)
-        rows = total
-        return rows
+        for number, (path, count) in enumerate(zip(csvs, counts, strict=True), 1):
+            csv = self.folder / (stem + (f"_{number}" if len(csvs) > 1 else "") + ".csv.gz")
+            path.replace(csv)
+            self._record(csv, bundle, table, part, count)
+        return total
 
     def geometry(self, bundle: str, scheme: str, years: tuple[str, str], rows: list[tuple]) -> None:
         part = scheme + "_" + (years[0] if years[0] == years[1] else f"{years[0]}-{years[1]}")

@@ -338,10 +338,7 @@ export function releaseMarkdown({
       "",
     );
     for (const item of group.items) {
-      const links = [
-        ...item.parquet,
-        ...(item.csv == null ? [] : [item.csv]),
-      ].map(
+      const links = [...item.parquet, ...item.csv].map(
         (file) =>
           `[${file.file}](${fileUrl(origin, release.calver, file.file)}) (${bytes(file.bytes)}, sha256 \`${file.sha256}\`)`,
       );
