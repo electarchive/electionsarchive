@@ -31,8 +31,48 @@
     }),
   );
   const heading = $derived(m.tally_title({ place }));
+  const title = $derived(
+    board.chamber.key === board.chambers[0]?.key
+      ? heading
+      : `${heading} · ${board.chamber.name}`,
+  );
   const description = $derived(m.tally_meta_description({ place, date }));
   const canonical = $derived(`${current.url.origin}/live/${board.path}`);
+  const updated = $derived(
+    board.asOf == null ? null : new Date(board.asOf).toISOString(),
+  );
+  const image = $derived(
+    `${current.url.origin}/og/live/${board.path}.png${updated == null ? "" : `?v=${encodeURIComponent(updated)}`}`,
+  );
+  const alt = $derived(m.tally_og_alt({ chamber: board.chamber.name, place }));
+  const jsonld = $derived(
+    JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      name: title,
+      description,
+      url: canonical,
+      isAccessibleForFree: true,
+      creator: {
+        "@type": "Organization",
+        name: m.wordmark(),
+        url: current.url.origin,
+      },
+      temporalCoverage: board.election.date,
+      dateModified: updated ?? undefined,
+      image,
+      distribution: [
+        ["application/json", "json"],
+        ["text/markdown", "md"],
+      ].map(([type, suffix]) => ({
+        "@type": "DataDownload",
+        encodingFormat: type,
+        contentUrl: `${canonical}.${suffix}`,
+      })),
+    })
+      .replaceAll("<", String.raw`\u003c`)
+      .replaceAll("&", String.raw`\u0026`),
+  );
   const majority = $derived(Math.floor(board.chamber.seats / 2) + 1);
   const progress = $derived(board.progress);
   const seated = $derived(
@@ -76,16 +116,38 @@
 </script>
 
 <svelte:head>
-  <title>{heading} | {m.wordmark()}</title>
+  <title>{title} | {m.wordmark()}</title>
   <meta name="description" content={description} />
+  <meta
+    name="robots"
+    content="index, follow, max-image-preview:large, max-snippet:-1"
+  />
   <link rel="canonical" href={canonical} />
   <link rel="alternate" type="text/markdown" href="{canonical}.md" />
   <link rel="alternate" type="application/json" href="{canonical}.json" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={m.wordmark()} />
-  <meta property="og:title" content={heading} />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={image} />
+  <meta property="og:image:secure_url" content={image} />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="2400" />
+  <meta property="og:image:height" content="1260" />
+  <meta property="og:image:alt" content={alt} />
+  {#if updated != null}
+    <meta property="og:updated_time" content={updated} />
+  {/if}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={image} />
+  <meta name="twitter:image:alt" content={alt} />
+  <svelte:element this={"script"} type="application/ld+json"
+    >{jsonld}</svelte:element
+  >
 </svelte:head>
 
 <main class="pli-4 mx-auto grid gap-8 pbs-6 pbe-16 max-inline-6xl">
