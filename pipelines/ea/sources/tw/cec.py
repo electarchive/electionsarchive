@@ -1,7 +1,9 @@
 """Taiwan's presidential and legislative elections, special municipality mayors, and county magistrates and city mayors,
 from the Central Election Commission's election database. The .rar archives (the 2008 and 2012 legislative elections and
 the 2005 to 2010 local executives) are read from their members, each stored in the raw cache under the archive's URL
-with `#<member path>` appended; `ea fetch` downloads only the archives whose members are not in the cache."""
+with `#<member path>` appended; `ea fetch` downloads only the archives whose members are not in the cache. The mayors and
+magistrates of 2026-11-28 come from the Commission's count site (`cec_count`) until the election database carries the
+official files."""
 
 import functools
 import json
@@ -18,7 +20,6 @@ from urllib.parse import quote
 from uuid import uuid5
 
 import fastexcel
-import libarchive
 import polars as pl
 import xlrd
 
@@ -82,6 +83,7 @@ def fetch() -> None:
     from ea.sources.tw import (
         cec_abolished,
         cec_by,
+        cec_count,
         cec_local_by,
         cec_recall,
         cec_referendum,
@@ -102,6 +104,7 @@ def fetch() -> None:
     cec_local_by.fetch()
     cec_abolished.fetch()
     local_fetch()
+    cec_count.fetch()
     cec_township.fetch()
     cec_village.fetch()
     cec_referendum.fetch()
@@ -132,6 +135,7 @@ def packages() -> list[str]:
     from ea.sources.tw import (
         cec_abolished,
         cec_by,
+        cec_count,
         cec_local_by,
         cec_recall,
         cec_referendum,
@@ -151,6 +155,7 @@ def packages() -> list[str]:
         *cec_township.packages(),
         *cec_village.packages(),
         *cec_referendum.packages(),
+        *cec_count.packages(),
         *cec_recall.packages(),
     ]
 
@@ -159,6 +164,7 @@ def parse() -> None:
     from ea.sources.tw import (
         cec_abolished,
         cec_by,
+        cec_count,
         cec_local_by,
         cec_recall,
         cec_referendum,
@@ -180,6 +186,7 @@ def parse() -> None:
     cec_township.parse()
     cec_village.parse()
     cec_referendum.parse()
+    cec_count.parse()
     cec_recall.parse()
 
 
@@ -462,7 +469,7 @@ def geo() -> Package:
 
 
 def registry() -> Package:
-    from ea.sources.tw import cec_by, cec_local_by, cec_recall, cec_referendum, cec_township, cec_village
+    from ea.sources.tw import cec_by, cec_count, cec_local_by, cec_recall, cec_referendum, cec_township, cec_village
 
     p = Package(
         "tw.cec/registry",
@@ -558,6 +565,7 @@ def registry() -> Package:
     cec_township.registry(p)
     cec_village.registry(p)
     cec_referendum.registry(p)
+    cec_count.registry(p)
     cec_recall.registry(p)
     cec_by.registry(p)
     cec_local_by.registry(p)
@@ -1596,12 +1604,14 @@ class Theme:
     day: str
     subject: str  # C1 for special municipality mayors, C2 for county magistrates and city mayors
     theme: str
-    layout: str  # std, y2005, text2006, village, or township
+    layout: str  # std, y2005, text2006, village, township, or count (the count site, before the official files)
     files: tuple[str, ...]  # bulk workbooks or archives under attachments/
     special: bool = False
 
 
 THEMES: tuple[Theme, ...] = (
+    Theme("2026-11-28", "C1", "", "count", ()),
+    Theme("2026-11-28", "C2", "", "count", ()),
     Theme("2022-11-26", "C1", "05cc7b904c7a30cc7c88d5b10898c98e", "std", ("直轄市長.zip",)),
     Theme("2022-11-26", "C2", "63615098f5afa8ec53159c4a86fc01d3", "std", ("縣市長.zip",)),
     Theme(
@@ -1690,7 +1700,12 @@ GRAIN = {
     "text2006": "polling station",
     "village": "village",
     "township": "township or district",
+    "count": "township or district",
 }
+COUNT_NOTE = (
+    " These are the counts the Commission published on its count site on election night, before it announced the "
+    "elected candidates, so the set is preliminary and no outcome is stored."
+)
 
 
 def attachment_url(theme: Theme, name: str) -> str:
@@ -1729,6 +1744,8 @@ def local_urls_after_areas(theme: Theme) -> list[str]:
 
 def local_fetch() -> None:
     for theme in THEMES:
+        if theme.layout == "count":
+            continue
         for url in local_urls(theme):
             if staged(url):
                 continue
@@ -1739,6 +1756,10 @@ def local_fetch() -> None:
 
 
 def local_artifacts(theme: Theme) -> list[str]:
+    if theme.layout == "count":
+        from ea.sources.tw import cec_count
+
+        return cec_count.urls(theme.subject)
     return [key for url in (*local_urls(theme), *local_urls_after_areas(theme)) for key in cited(url)]
 
 
@@ -1764,6 +1785,8 @@ def local_members(url: str) -> list[tuple[str, bytes]]:
                 name = info.filename if info.flag_bits & 0x800 else info.filename.encode("cp437").decode("cp950")
                 found.append((name.rsplit("/", 1)[-1], archive.read(info)))
         return found
+    import libarchive
+
     with libarchive.file_reader(str(path)) as entries:
         for entry in entries:
             if not entry.isdir:
@@ -2087,6 +2110,10 @@ def old_contests(theme: Theme) -> list[Contest]:
 @functools.cache
 def contests(day: str, subject: str) -> list[Contest]:
     (theme,) = [t for t in THEMES if (t.day, t.subject) == (day, subject)]
+    if theme.layout == "count":
+        from ea.sources.tw import cec_count
+
+        return cec_count.contests(subject)
     return old_contests(theme) if theme.layout in ("village", "township") else stations_contests(theme)
 
 
@@ -2163,7 +2190,8 @@ def local(day: str) -> Package:
     unit_frames: list[pl.DataFrame] = []
     value_frames: list[pl.DataFrame] = []
     for theme in themes:
-        note = LOCAL_NOTE.format(unit=GRAIN[theme.layout])
+        counted = theme.layout == "count"
+        note = LOCAL_NOTE.format(unit=GRAIN[theme.layout]) + (COUNT_NOTE if counted else "")
         for found in contests(theme.day, theme.subject):
             county = found.county
             contest = key("contest", day, county)
@@ -2189,7 +2217,7 @@ def local(day: str) -> Package:
                 id=result_set,
                 election_id=election,
                 contest_id=contest,
-                stage="official",
+                stage="preliminary" if counted else "official",
                 kind="counted",
                 source_id=CEC,
                 status="active",
@@ -2232,11 +2260,12 @@ def local(day: str) -> Package:
                     is_independent=independent,
                     is_incumbent=c.incumbent,
                 )
-                p.add("outcome", result_set_id=result_set, option_id=option, kind="elected" if c.won else "lost")
+                if not counted:
+                    p.add("outcome", result_set_id=result_set, option_id=option, kind="elected" if c.won else "lost")
                 p.add("declared", result_set_id=result_set, option_id=option, measure=1, value=c.votes)
             for measure, value in found.totals.items():
                 p.add("declared", result_set_id=result_set, option_id=None, measure=measure, value=value)
-            if sum(1 for c in found.cands if c.won) != 1:
+            if not counted and sum(1 for c in found.cands if c.won) != 1:
                 raise ValueError(f"{day} {county}: the Commission does not name exactly one winner")
             frame = pl.DataFrame(
                 {
@@ -2257,7 +2286,7 @@ def local(day: str) -> Package:
             ]
             if len(set(codes)) != len(codes):
                 raise ValueError(f"{day} {county}: reporting unit codes repeat")
-            if theme.layout == "township":
+            if theme.layout in ("township", "count"):
                 scheme, relation = "tw.township", "equals"
             elif theme.layout == "village":
                 scheme, relation = "tw.village", "equals"

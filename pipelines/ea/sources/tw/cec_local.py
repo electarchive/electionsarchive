@@ -2,7 +2,8 @@
 database: the six municipalities (subject T1), the counties and cities (T2), and the Taiwan Provincial Assembly of 1994
 (T9). Each election is read at the finest unit the Commission publishes: polling stations from the bulk workbooks, and
 villages or townships from the database's JSON files where no workbook exists. The 2005 to 2010 archives are .rar
-files; reading them needs the `unar` command."""
+files; reading them needs the `unar` command. The councils of 2026-11-28 come from the Commission's count site
+(`cec_count`), by township or district and as preliminary counts, until the database carries the official files."""
 
 import functools
 import json
@@ -51,6 +52,17 @@ BULK: dict[tuple[str, str], list[str]] = {
 }
 
 
+COUNT = {"T1": "C1", "T2": "C2"}
+COUNT_THEMES = {"T1": "115年直轄市議員選舉", "T2": "115年縣市議員選舉"}
+COUNT_TYPES = {"T1": "區域", "T2": "平地原住民", "T3": "山地原住民"}
+
+
+def counted(day: str) -> bool:
+    from ea.sources.tw import cec_count
+
+    return day == cec_count.DAY
+
+
 def list_url(subject: str) -> str:
     return f"{HOST}/list/ELC_{subject}.json"
 
@@ -67,6 +79,13 @@ def themes(subject: str) -> dict[str, dict[str, dict[str, object]]]:
             found.setdefault(item["vote_date"], {})[
                 type_ + ":" + str(item["legislator_desc"]) if subject == "T9" and type_ == "T2" else type_
             ] = item
+    if subject in COUNT:
+        from ea.sources.tw import cec_count
+
+        found[cec_count.DAY] = {
+            type_: {"theme_name": COUNT_THEMES[subject], "legislator_desc": desc, "legislator_type_id": type_}
+            for type_, desc in COUNT_TYPES.items()
+        }
     return dict(sorted(found.items()))
 
 
@@ -121,6 +140,10 @@ def county_codes(subject: str, day: str, type_: str) -> dict[str, str]:
 
 
 def urls(subject: str, day: str) -> list[str]:
+    if counted(day):
+        from ea.sources.tw import cec_count
+
+        return cec_count.council_urls(COUNT[subject])
     found = list(bulk_urls(subject, day))
     for type_ in themes(subject)[day]:
         for kind in ("tickets", "profiles"):
@@ -145,6 +168,8 @@ def urls(subject: str, day: str) -> list[str]:
 
 def fetch() -> None:
     for subject, day in elections():
+        if counted(day):
+            continue
         files = urls(subject, day)
         for url in files:
             if url.endswith(".json"):
@@ -182,6 +207,13 @@ def candidates(subject: str, day: str) -> dict[Key, list[dict[str, object]]]:
     """Every contest of an election as (contest type, county, district number) -> the candidates the Commission lists
     with their totals, in ballot order."""
     found: dict[Key, list[dict[str, object]]] = {}
+    if counted(day):
+        from ea.sources.tw import cec_count
+
+        return {
+            contest.key: [{**row, "seats": contest.seats} for row in contest.candidates]
+            for contest in cec_count.council_contests(COUNT[subject])
+        }
     for type_ in themes(subject)[day]:
         rows = rows_of("tickets", subject, day, type_, "C") or rows_of("tickets", subject, day, type_, "N")
         for row in rows:
@@ -227,6 +259,13 @@ def one_each(rows: list[dict[str, object]]) -> list[dict[str, object]]:
 def profiles(subject: str, day: str) -> dict[tuple[str, str], dict[str, object]]:
     """(contest type, county) -> the Commission's county totals of ballots, for the contests that fill a county."""
     found: dict[tuple[str, str], dict[str, object]] = {}
+    if counted(day):
+        from ea.sources.tw import cec_count
+
+        return {
+            (contest.key[0], contest.key[1]): {**contest.totals}
+            for contest in cec_count.council_contests(COUNT[subject])
+        }
     for type_ in themes(subject)[day]:
         for row in rows_of("profiles", subject, day, type_, "C") or rows_of("profiles", subject, day, type_, "N"):
             found[(type_, county_name(row["area_name"]))] = row
@@ -600,6 +639,13 @@ def top_tables(subject: str, day: str, covered: set[Key]) -> list[Table]:
 def tables(subject: str, day: str) -> dict[Key, Table]:
     """Every contest of an election with its rows at the finest unit the Commission publishes."""
     found: dict[Key, Table] = {}
+    if counted(day):
+        from ea.sources.tw import cec_count
+
+        return {
+            contest.key: Table(contest.key, [int(str(row["cand_no"])) for row in contest.candidates], contest.rows)
+            for contest in cec_count.council_contests(COUNT[subject])
+        }
     for table in workbook_tables(subject, day) if has_bulk(subject, day) else []:
         found[table.key] = table
     for table in json_tables(subject, day):
@@ -641,6 +687,10 @@ RESULT_NOTE = (
     "Valid votes for each candidate, as published by the Central Election Commission, at each {unit}. Valid and "
     "invalid ballots, ballots cast, and registered voters are given where the Commission publishes them at that "
     "level. Declared totals are the Commission's own."
+)
+COUNT_NOTE = (
+    " These are the counts the Commission published on its count site on election night, before it announced the "
+    "elected candidates, so the set is preliminary and no outcome is stored."
 )
 PATH = "tw"
 
@@ -983,7 +1033,8 @@ def contest_values(
     contest = key("contest", subject, day, tag)
     result_set = key("result_set", subject, day, tag)
     name_en, name_zh, slug = label(subject, day, type_, county, number_, counts[type_, county])
-    seats = sum(1 for row in rows if row["is_victor"] == "*")
+    preliminary = counted(day)
+    seats = int(str(rows[0]["seats"])) if preliminary else sum(1 for row in rows if row["is_victor"] == "*")
     area = district_area(subject, day, county, type_, number_)
     p.add(
         "contest",
@@ -1005,7 +1056,7 @@ def contest_values(
         id=result_set,
         election_id=election_id,
         contest_id=contest,
-        stage="official",
+        stage="preliminary" if preliminary else "official",
         kind="counted",
         source_id=CEC,
         status="active",
@@ -1028,7 +1079,7 @@ def contest_values(
         id=key("note", result_set),
         entity_id=result_set,
         kind="methodology",
-        body_md=RESULT_NOTE.format(unit=unit_name),
+        body_md=RESULT_NOTE.format(unit=unit_name) + (COUNT_NOTE if preliminary else ""),
         lang="en",
     )
     by_no = {int(str(row["cand_no"])): row for row in rows}
@@ -1072,12 +1123,13 @@ def contest_values(
             member_of_party_id=party_id,
             is_independent=independent,
         )
-        p.add(
-            "outcome",
-            result_set_id=result_set,
-            option_id=option,
-            kind="elected" if row["is_victor"] == "*" else "lost",
-        )
+        if not preliminary:
+            p.add(
+                "outcome",
+                result_set_id=result_set,
+                option_id=option,
+                kind="elected" if row["is_victor"] == "*" else "lost",
+            )
         added = sum(value or 0 for value in table.column(index))
         alts = row["alts"]
         assert isinstance(alts, list)
