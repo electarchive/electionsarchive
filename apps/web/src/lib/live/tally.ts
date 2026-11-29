@@ -43,6 +43,12 @@ export type Tally = {
   abstention: number | null;
   turnout: number | null;
   options: Array<Option>;
+  last_seat?: { codigo?: string | null } | null;
+  closest?: {
+    codigo?: string | null;
+    votosFaltantes?: number | null;
+    porcentajeFaltante?: number | null;
+  } | null;
   previous: {
     election: string | null;
     votes: number | null;
@@ -80,24 +86,40 @@ export type BoardParty = {
   previousShare: number | null;
 };
 
+export type BoardMark = { key: string; short: string; color: string | null };
+
+export type BoardLastSeat = {
+  holder: BoardMark & { name: string | null };
+  challenger: BoardMark & { name: string | null };
+  needs: number;
+  share: number | null;
+};
+
 export type BoardDistrict = {
   code: string;
   name: string;
+  community: string;
   magnitude: number;
   isMagnitudeOfficial: boolean;
   counted: number | null;
   turnout: number | null;
   previousTurnout: number | null;
-  leader: { key: string; short: string; color: string | null } | null;
-  parties: Array<{
-    key: string;
-    short: string;
-    color: string | null;
-    votes: number;
-    share: number | null;
-    seats: number;
-    projected: number;
-  }>;
+  valid: number;
+  leader: BoardMark | null;
+  last: BoardLastSeat | null;
+  parties: Array<
+    BoardMark & {
+      votes: number;
+      share: number | null;
+      seats: number;
+      projected: number;
+      previousSeats: number | null;
+      previousShare: number | null;
+    }
+  >;
+  candidates: Array<
+    BoardMark & { name: string; votes: number; isElected: boolean }
+  >;
 };
 
 export type BoardPage = {
@@ -114,8 +136,8 @@ export type BoardPage = {
     | "url"
     | "map"
   >;
-  chamber: { key: string; name: string; seats: number };
-  chambers: Array<{ key: string; name: string; path: string }>;
+  chamber: { key: string; name: string; seats: number; by: BoardChamber["by"] };
+  chambers: Array<{ key: string; name: string; path: string; seats: number }>;
   isShown: boolean;
   asOf: string | null;
   fetchedAt: string | null;
@@ -149,10 +171,14 @@ export function readBoard(doc: Doc, chamber: BoardChamber) {
   const label = (code: string, fallback = code) => {
     const found = labels[code] ?? labels[group(code)];
     return {
-      name: found?.name ?? fallback,
+      name: tidy(found?.name ?? fallback),
       short: found?.short ?? found?.name ?? fallback,
       color: found?.color ?? null,
     };
+  };
+  const mark = (code: string): BoardMark => {
+    const named = label(code);
+    return { key: group(code), short: named.short, color: named.color };
   };
   const isLists = chamber.by === "lists";
   const constituencies = constituenciesOf(doc, chamber);
@@ -262,6 +288,18 @@ export function readBoard(doc: Doc, chamber: BoardChamber) {
     if (first == null) {
       continue;
     }
+    const before = new Map<string, { seats: number; votes: number }>();
+    let beforeValid = 0;
+    for (const tally of tallies) {
+      beforeValid += tally.previous?.valid ?? 0;
+      for (const old of tally.previous_options ?? []) {
+        const key = group(old.now);
+        const entry = before.get(key) ?? { seats: 0, votes: 0 };
+        entry.seats += old.seats ?? 0;
+        entry.votes += old.votes ?? 0;
+        before.set(key, entry);
+      }
+    }
     const totals = new Map<
       string,
       { votes: number; share: number | null; code: string }
@@ -281,6 +319,7 @@ export function readBoard(doc: Doc, chamber: BoardChamber) {
     const rows = [...totals.entries()]
       .map(([key, entry]) => {
         const named = label(entry.code, key);
+        const old = before.get(key);
         return {
           key,
           short: named.short,
@@ -289,26 +328,39 @@ export function readBoard(doc: Doc, chamber: BoardChamber) {
           share: entry.share,
           seats: official[district.id]?.[key] ?? 0,
           projected: projected.districts[district.id]?.[key] ?? 0,
+          previousSeats: old?.seats ?? null,
+          previousShare:
+            old == null || beforeValid === 0
+              ? null
+              : Math.round((old.votes * 10_000) / beforeValid) / 100,
         };
       })
       .filter((entry) => entry.votes > 0 || entry.seats > 0)
       .sort((a, b) => b.votes - a.votes);
     const top = rows[0];
+    const candidates = isLists ? [] : ranked(tallies, mark, district.seats);
     districts.push({
       code: district.id,
       name,
+      community: COMMUNITIES[district.id.slice(0, 2)] ?? "",
       magnitude: district.seats,
       isMagnitudeOfficial,
+      valid: sum(tallies.map((tally) => tally.valid ?? 0)),
+      last: isLists
+        ? lastList(tallies, mark)
+        : lastCandidate(
+            candidates,
+            district.seats,
+            sum(tallies.map((tally) => tally.valid ?? 0)),
+          ),
+      candidates,
       counted: weighted(tallies, (tally) => tally.counted_share),
       turnout: weighted(tallies, (tally) => tally.turnout),
       previousTurnout: weighted(
         tallies,
         (tally) => tally.previous?.turnout ?? null,
       ),
-      leader:
-        top == null || top.votes === 0
-          ? null
-          : { key: top.key, short: top.short, color: top.color },
+      leader: top == null || top.votes === 0 ? null : mark(top.key),
       parties: rows,
     });
   }
@@ -430,6 +482,146 @@ function candidatesOf(tallies: Array<Tally>, labels: Record<string, Label>) {
     }
   }
   return [...found.values()];
+}
+
+const COMMUNITIES: Record<string, string> = {
+  "04": "Andalucía",
+  "11": "Andalucía",
+  "14": "Andalucía",
+  "18": "Andalucía",
+  "21": "Andalucía",
+  "23": "Andalucía",
+  "29": "Andalucía",
+  "41": "Andalucía",
+  "22": "Aragón",
+  "44": "Aragón",
+  "50": "Aragón",
+  "33": "Asturias",
+  "07": "Illes Balears",
+  "35": "Canarias",
+  "38": "Canarias",
+  "39": "Cantabria",
+  "05": "Castilla y León",
+  "09": "Castilla y León",
+  "24": "Castilla y León",
+  "34": "Castilla y León",
+  "37": "Castilla y León",
+  "40": "Castilla y León",
+  "42": "Castilla y León",
+  "47": "Castilla y León",
+  "49": "Castilla y León",
+  "02": "Castilla-La Mancha",
+  "13": "Castilla-La Mancha",
+  "16": "Castilla-La Mancha",
+  "19": "Castilla-La Mancha",
+  "45": "Castilla-La Mancha",
+  "08": "Catalunya",
+  "17": "Catalunya",
+  "25": "Catalunya",
+  "43": "Catalunya",
+  "03": "Comunitat Valenciana",
+  "12": "Comunitat Valenciana",
+  "46": "Comunitat Valenciana",
+  "06": "Extremadura",
+  "10": "Extremadura",
+  "15": "Galicia",
+  "27": "Galicia",
+  "32": "Galicia",
+  "36": "Galicia",
+  "28": "Madrid",
+  "30": "Murcia",
+  "31": "Navarra",
+  "01": "País Vasco",
+  "20": "País Vasco",
+  "48": "País Vasco",
+  "26": "La Rioja",
+  "51": "Ceuta",
+  "52": "Melilla",
+};
+
+function lastList(
+  tallies: Array<Tally>,
+  mark: (code: string) => BoardMark,
+): BoardLastSeat | null {
+  const [only] = tallies;
+  const holder = only?.last_seat?.codigo;
+  const challenger = only?.closest?.codigo;
+  const needs = only?.closest?.votosFaltantes;
+  if (
+    tallies.length !== 1 ||
+    holder == null ||
+    challenger == null ||
+    needs == null
+  ) {
+    return null;
+  }
+  return {
+    holder: { ...mark(holder), name: null },
+    challenger: { ...mark(challenger), name: null },
+    needs,
+    share: only?.closest?.porcentajeFaltante ?? null,
+  };
+}
+
+function ranked(
+  tallies: Array<Tally>,
+  mark: (code: string) => BoardMark,
+  seats: number,
+) {
+  const found = new Map<
+    string,
+    BoardMark & { name: string; votes: number; isElected: boolean }
+  >();
+  for (const tally of tallies) {
+    for (const option of tally.options) {
+      for (const candidate of option.candidates ?? []) {
+        const entry = found.get(candidate.code) ?? {
+          ...mark(option.code),
+          name: candidate.name,
+          votes: 0,
+          isElected: candidate.elected === true,
+        };
+        entry.votes += candidate.votes;
+        found.set(candidate.code, entry);
+      }
+    }
+  }
+  const rows = [...found.values()].sort(
+    (a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "es"),
+  );
+  if (!rows.some((row) => row.isElected) && (rows[0]?.votes ?? 0) > 0) {
+    for (const row of rows.slice(0, seats)) {
+      row.isElected = true;
+    }
+  }
+  return rows;
+}
+
+function lastCandidate(
+  rows: Array<BoardMark & { name: string; votes: number; isElected: boolean }>,
+  seats: number,
+  valid: number,
+): BoardLastSeat | null {
+  const winners = rows.filter((row) => row.isElected);
+  const holder = winners.at(-1);
+  const challenger = rows.find(
+    (row) => !row.isElected && row.key !== holder?.key,
+  );
+  if (
+    holder == null ||
+    challenger == null ||
+    winners.length !== seats ||
+    holder.votes === 0
+  ) {
+    return null;
+  }
+  const needs = holder.votes - challenger.votes + 1;
+  return {
+    holder,
+    challenger,
+    needs,
+    share: valid === 0 ? null : Math.round((needs * 10_000) / valid) / 100,
+  };
 }
 
 function weighted(

@@ -2,9 +2,13 @@
   import { invalidateAll } from "$app/navigation";
   import { page as current } from "$app/state";
   import { onMount } from "svelte";
-  import Hemicycle from "#lib/components/live/tally/hemicycle.svelte";
+  import Districts from "#lib/components/live/tally/districts.svelte";
+  import LastSeats from "#lib/components/live/tally/last-seats.svelte";
+  import PartyTable from "#lib/components/live/tally/party-table.svelte";
   import ProvinceMap from "#lib/components/live/tally/province-map.svelte";
-  import { count, percent } from "#lib/format.js";
+  import SeatBar from "#lib/components/live/tally/seat-bar.svelte";
+  import { Segmented } from "#lib/components/ui/segmented/index.js";
+  import { count, percent, points } from "#lib/format.js";
   import { m } from "#lib/paraglide/messages.js";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import type { PageProps } from "./$types";
@@ -73,26 +77,9 @@
       .replaceAll("<", String.raw`\u003c`)
       .replaceAll("&", String.raw`\u0026`),
   );
-  const majority = $derived(Math.floor(board.chamber.seats / 2) + 1);
   const progress = $derived(board.progress);
-  const seated = $derived(
-    board.parties.filter((party) => party.projected > 0 || party.seats > 0),
-  );
-  const projectedTotal = $derived.by(() => {
-    let total = 0;
-    for (const party of board.parties) {
-      total += party.projected;
-    }
-    return total;
-  });
-  const officialTotal = $derived.by(() => {
-    let total = 0;
-    for (const party of board.parties) {
-      total += party.seats;
-    }
-    return total;
-  });
   const hasCount = $derived((progress?.votes ?? 0) > 0);
+  const isLists = $derived(board.chamber.by === "lists");
   const previousYear = $derived(
     progress?.previousElection == null
       ? null
@@ -101,10 +88,6 @@
 
   function share(value: number | null) {
     return value == null ? "–" : percent(value / 100, 2);
-  }
-
-  function signed(value: number) {
-    return value > 0 ? `+${count(value)}` : count(value);
   }
 
   onMount(() => {
@@ -150,36 +133,101 @@
   >
 </svelte:head>
 
-<main class="pli-4 mx-auto grid gap-8 pbs-6 pbe-16 max-inline-6xl">
-  <header class="grid gap-3">
-    <p
-      class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-    >
-      {m.tally_provisional()} · {date}
-    </p>
-    <h1 class="heading text-3xl!">{heading}</h1>
-    <nav class="flex flex-wrap gap-2 text-sm">
-      {#each board.chambers as chamber (chamber.key)}
-        <a
-          href="/live/{chamber.path}"
-          class="pli-3 rounded-full border border-foreground/20 pbs-1 pbe-1"
-          aria-current={chamber.key === board.chamber.key ? "page" : undefined}
-          class:font-semibold={chamber.key === board.chamber.key}
-          class:bg-foreground={chamber.key === board.chamber.key}
-          class:text-background={chamber.key === board.chamber.key}
+<main class="mx-auto grid gap-10 px-4 pbs-6 pbe-16 max-inline-6xl">
+  <header class="grid gap-4">
+    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div class="grid gap-1.5">
+        <h1 class="heading text-[clamp(1.75rem,1.4rem+1.4vw,2.5rem)]!">
+          {heading}
+        </h1>
+        <p class="text-sm text-muted-foreground">
+          {m.tally_dateline({ date })}
+          {#if board.fetchedAt != null}
+            {m.tally_updated_in({
+              time: clock.format(new Date(board.fetchedAt)),
+            })}
+          {/if}
+          <a
+            href={board.election.url}
+            class="underline underline-offset-2"
+            rel="external noopener"
+            >{m.tally_source({ publisher: board.election.publisher })}</a
+          >
+        </p>
+      </div>
+      <Segmented
+        label={m.tally_chamber()}
+        value={board.chamber.key}
+        options={board.chambers.map((chamber) => ({
+          value: chamber.key,
+          label: chamber.name,
+          count: count(chamber.seats),
+          href: `/live/${chamber.path}`,
+        }))}
+      />
+    </div>
+    {#if board.isShown && hasCount && progress != null}
+      <div class="grid gap-2">
+        <div
+          class="overflow-hidden rounded-full bg-muted block-1.5"
+          aria-hidden="true"
         >
-          {chamber.name}
-        </a>
-      {/each}
-    </nav>
-    <p class="text-xs text-muted-foreground">
-      {#if board.fetchedAt != null}
-        {m.tally_updated({ time: clock.format(new Date(board.fetchedAt)) })} ·
-      {/if}
-      <a href={board.election.url} class="underline" rel="external noopener"
-        >{m.tally_source({ publisher: board.election.publisher })}</a
-      >
-    </p>
+          <div
+            class="rounded-full bg-foreground transition-[inline-size] duration-700 block-1.5 motion-reduce:transition-none"
+            style:inline-size="{Math.min(100, progress.counted ?? 0)}%"
+          ></div>
+        </div>
+        <dl
+          class="flex flex-wrap items-baseline gap-x-8 gap-y-2 text-sm tabular-nums"
+        >
+          <div class="flex items-baseline gap-2">
+            <dt class="sr-only">{m.tally_counted()}</dt>
+            <dd class="font-figures text-2xl font-[760]">
+              {share(progress.counted)}
+            </dd>
+            {#if progress.tables != null && progress.tablesCounted != null}
+              <dd class="text-muted-foreground">
+                {m.tally_tables_counted({
+                  counted: count(progress.tablesCounted),
+                  total: count(progress.tables),
+                })}
+              </dd>
+            {/if}
+          </div>
+          <div class="flex items-baseline gap-2">
+            <dt class="text-muted-foreground">{m.tally_turnout()}</dt>
+            <dd class="font-figures text-lg font-semibold">
+              {share(progress.turnout)}
+            </dd>
+            {#if progress.previousTurnout != null && progress.turnout != null && previousYear != null}
+              <dd class="font-figures text-muted-foreground">
+                {m.tally_turnout_change({
+                  change: points(
+                    (progress.turnout - progress.previousTurnout) / 100,
+                    1,
+                  ),
+                  year: previousYear,
+                })}
+              </dd>
+            {/if}
+          </div>
+          <div class="flex items-baseline gap-2">
+            <dt class="text-muted-foreground">{m.tally_votes()}</dt>
+            <dd class="font-figures font-semibold">
+              {count(progress.votes ?? 0)}
+            </dd>
+          </div>
+          <div class="flex items-baseline gap-2 max-sm:hidden">
+            <dt class="text-muted-foreground">{m.tally_blank()}</dt>
+            <dd class="font-figures">{count(progress.blank ?? 0)}</dd>
+          </div>
+          <div class="flex items-baseline gap-2 max-sm:hidden">
+            <dt class="text-muted-foreground">{m.tally_null()}</dt>
+            <dd class="font-figures">{count(progress.null ?? 0)}</dd>
+          </div>
+        </dl>
+      </div>
+    {/if}
   </header>
 
   {#if !board.isShown}
@@ -189,94 +237,40 @@
       {m.tally_waiting({ time: clock.format(new Date(board.election.closes)) })}
     </p>
   {:else}
-    <section class="grid gap-4 sm:grid-cols-3">
-      <div class="grid gap-1 border-bs border-foreground/80 pbs-3">
-        <span class="text-xs text-muted-foreground">{m.tally_counted()}</span>
-        <span class="font-figures text-4xl font-semibold tabular-nums"
-          >{share(progress.counted)}</span
-        >
-        <div class="rounded-full bg-muted block-2">
-          <div
-            class="rounded-full bg-foreground block-2"
-            style:inline-size="{Math.min(100, progress.counted ?? 0)}%"
-          ></div>
-        </div>
-        {#if progress.tables != null && progress.tablesCounted != null}
-          <span class="text-xs text-muted-foreground tabular-nums"
-            >{m.tally_tables({
-              counted: count(progress.tablesCounted),
-              total: count(progress.tables),
-            })}</span
-          >
-        {/if}
-      </div>
-      <div class="grid gap-1 border-bs border-foreground/80 pbs-3">
-        <span class="text-xs text-muted-foreground">{m.tally_turnout()}</span>
-        <span class="font-figures text-4xl font-semibold tabular-nums"
-          >{share(progress.turnout)}</span
-        >
-        {#if progress.previousTurnout != null && previousYear != null}
-          <span class="text-xs text-muted-foreground tabular-nums"
-            >{m.tally_turnout_previous({
-              share: share(progress.previousTurnout),
-              year: previousYear,
-            })}</span
-          >
-        {/if}
-      </div>
-      <div
-        class="grid content-start gap-1 border-bs border-foreground/80 pbs-3 text-sm tabular-nums"
+    <section class="grid gap-3" aria-labelledby="seats">
+      <h2 id="seats" class="heading">{m.tally_seats_title()}</h2>
+      <SeatBar
+        parties={board.parties}
+        total={board.chamber.seats}
+        year={previousYear}
+        hasMajority={isLists}
+      />
+      <p
+        class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-3xl"
       >
-        <span class="flex justify-between"
-          ><span class="text-muted-foreground">{m.tally_votes()}</span>{count(
-            progress.votes ?? 0,
-          )}</span
-        >
-        <span class="flex justify-between"
-          ><span class="text-muted-foreground">{m.tally_blank()}</span>{count(
-            progress.blank ?? 0,
-          )}</span
-        >
-        <span class="flex justify-between"
-          ><span class="text-muted-foreground">{m.tally_null()}</span>{count(
-            progress.null ?? 0,
-          )}</span
-        >
-        <span class="flex justify-between"
-          ><span class="text-muted-foreground">{m.tally_abstention()}</span
-          >{count(progress.abstention ?? 0)}</span
-        >
-      </div>
+        {isLists ? m.tally_seats_note() : m.tally_seats_note_senate()}
+        {#if board.mismatches.length > 0}
+          {m.tally_mismatch({ count: count(board.mismatches.length) })}
+        {:else}
+          {m.tally_engine_agrees()}
+        {/if}
+      </p>
     </section>
 
-    <section class="grid gap-6 md:grid-cols-[3fr_2fr]">
+    <section
+      class="grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+    >
       <div class="grid content-start gap-3">
-        <h2 class="heading text-lg!">
-          {board.chamber.name}: {m.tally_projected_seats()}
-        </h2>
-        <Hemicycle
-          parties={seated.map((party) => ({
-            ...party,
-            seats: party.projected,
-          }))}
-          total={board.chamber.seats}
-          label={m.tally_projected_seats()}
+        <h2 class="heading">{m.tally_parties_title()}</h2>
+        <PartyTable
+          parties={board.parties}
+          year={previousYear}
+          hasVotes={isLists}
         />
-        <p class="text-center text-xs text-muted-foreground">
-          {m.tally_majority({ seats: count(majority) })}
-        </p>
-        <p class="text-xs text-pretty text-muted-foreground">
-          {m.tally_projected_note()}
-        </p>
-        {#if board.mismatches.length > 0}
-          <p class="border-is-2 pis-3 border-foreground text-sm" role="status">
-            {m.tally_mismatch({ count: count(board.mismatches.length) })}
-          </p>
-        {/if}
       </div>
-      {#if board.election.map != null && board.chamber.key === board.chambers[0]?.key}
+      {#if board.election.map != null && isLists}
         <div class="grid content-start gap-3">
-          <h2 class="heading text-lg!">{m.tally_map_title()}</h2>
+          <h2 class="heading">{m.tally_map_title()}</h2>
           <ProvinceMap
             map={board.election.map}
             districts={board.districts}
@@ -286,111 +280,19 @@
       {/if}
     </section>
 
-    <section class="grid gap-3 overflow-x-auto">
-      <table class="border-collapse text-[0.875rem] tabular-nums inline-full">
-        <thead class="text-xs text-muted-foreground">
-          <tr class="border-be border-foreground/80">
-            <th class="pbe-2 text-start font-normal">{m.tally_party()}</th>
-            <th class="pe-4 pbe-2 text-end font-normal">{m.tally_votes()}</th>
-            <th class="pe-4 pbe-2 text-end font-normal">{m.tally_share()}</th>
-            <th class="pe-4 pbe-2 text-end font-normal"
-              >{m.tally_official_seats()}</th
-            >
-            <th class="pe-4 pbe-2 text-end font-normal"
-              >{m.tally_projected()}</th
-            >
-            {#if previousYear != null}
-              <th class="pbe-2 text-end font-normal"
-                >{m.tally_previous_seats({ year: previousYear })}</th
-              >
-            {/if}
-          </tr>
-        </thead>
-        <tbody>
-          {#each board.parties as party (party.key)}
-            <tr class="border-be border-foreground/10">
-              <td class="pbs-1.5 pbe-1.5">
-                <span class="flex items-center gap-2">
-                  <span
-                    class="shrink-0 rounded-[1px] block-3 inline-3"
-                    style:background={party.color ?? "var(--color-muted)"}
-                  ></span>
-                  <span class="font-semibold">{party.short}</span>
-                  {#if party.name !== party.short}
-                    <span
-                      class="hidden truncate text-xs text-muted-foreground sm:inline"
-                      >{party.name}</span
-                    >
-                  {/if}
-                </span>
-              </td>
-              <td class="pe-4 text-end">{count(party.votes)}</td>
-              <td class="pe-4 text-end">{share(party.share)}</td>
-              <td class="pe-4 text-end font-semibold">{count(party.seats)}</td>
-              <td class="pe-4 text-end">{count(party.projected)}</td>
-              {#if previousYear != null}
-                <td class="text-end text-muted-foreground">
-                  {#if party.previousSeats != null}
-                    {count(party.previousSeats)}
-                    <span class="text-xs"
-                      >({signed(party.seats - party.previousSeats)})</span
-                    >
-                  {:else}
-                    –
-                  {/if}
-                </td>
-              {/if}
-            </tr>
-          {/each}
-          <tr class="text-muted-foreground">
-            <td class="pbs-1.5"></td>
-            <td></td>
-            <td></td>
-            <td class="pe-4 text-end">{count(officialTotal)}</td>
-            <td class="pe-4 text-end">{count(projectedTotal)}</td>
-            {#if previousYear != null}<td></td>{/if}
-          </tr>
-        </tbody>
-      </table>
+    <section class="grid gap-3" aria-labelledby="close">
+      <h2 id="close" class="heading">{m.tally_close_title()}</h2>
+      <p
+        class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-3xl"
+      >
+        {isLists ? m.tally_close_note() : m.tally_close_note_senate()}
+      </p>
+      <LastSeats districts={board.districts} />
     </section>
 
-    <section class="grid gap-3">
-      <h2 class="heading text-lg!">{m.tally_districts()}</h2>
-      <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-        {#each board.districts as district (district.code)}
-          <div class="grid gap-1 border-bs border-foreground/20 pbs-2 text-sm">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="font-semibold">{district.name}</span>
-              <span class="text-xs text-muted-foreground tabular-nums"
-                >{share(district.counted)} · {m.tally_seats()}
-                {count(district.magnitude)}</span
-              >
-            </div>
-            <div class="flex flex-wrap gap-1">
-              {#each district.parties.filter((party) => party.seats > 0 || party.projected > 0) as party (party.key)}
-                <span
-                  class="pli-1.5 inline-flex items-center gap-1 rounded-sm border border-foreground/15 text-xs tabular-nums"
-                  title={party.short}
-                >
-                  <span
-                    class="rounded-[1px] block-2 inline-2"
-                    style:background={party.color ?? "var(--color-muted)"}
-                  ></span>
-                  {party.short}
-                  {count(party.seats)}{#if party.projected !== party.seats}<span
-                      class="text-muted-foreground"
-                      >/{count(party.projected)}</span
-                    >{/if}
-                </span>
-              {:else}
-                <span class="text-xs text-muted-foreground"
-                  >{m.tally_none_yet()}</span
-                >
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </div>
+    <section class="grid gap-3" aria-labelledby="districts">
+      <h2 id="districts" class="heading">{m.tally_districts()}</h2>
+      <Districts districts={board.districts} year={previousYear} {isLists} />
     </section>
   {/if}
 </main>

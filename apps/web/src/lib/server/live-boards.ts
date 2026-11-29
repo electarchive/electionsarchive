@@ -70,11 +70,13 @@ async function build(
       key: chamber.key,
       name: chamber.name,
       seats: chamber.system.seats,
+      by: chamber.by,
     },
     chambers: board.chambers.map((entry, index) => ({
       key: entry.key,
       name: entry.name,
       path: index === 0 ? board.path : `${board.path}/${entry.key}`,
+      seats: entry.system.seats,
     })),
     isShown,
     asOf: row?.as_of ?? null,

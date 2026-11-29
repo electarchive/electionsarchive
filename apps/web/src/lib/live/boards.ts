@@ -23,7 +23,8 @@ export type BoardElection = {
 const SENATE_ISLANDS: Record<string, number> = {
   "071": 3,
   "072": 1,
-  "073+074": 1,
+  "073": 1,
+  "074": 1,
   "351": 3,
   "352": 1,
   "353": 1,
@@ -62,11 +63,10 @@ export const BOARDS: Array<BoardElection> = [
         name: "Senado",
         by: "candidates",
         system: {
-          seats: 208,
+          seats: 209,
           rules: { formula: "limited", tieBreak: "votes" },
           magnitude: 4,
           magnitudes: { "51": 2, "52": 2, ...SENATE_ISLANDS },
-          merged: { "073+074": ["073", "074"] },
         },
       },
     ],
