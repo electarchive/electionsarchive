@@ -1,4 +1,5 @@
 import { defineParams } from "@sveltejs/kit/params";
+import { BOARD_POLITIES } from "../lib/live/boards.ts";
 import { PROJECTS } from "../lib/projects.ts";
 
 const directions = ["indelible", "tally", "chamber"] as const;
@@ -10,4 +11,5 @@ export const params = defineParams({
   project: (param) => PROJECTS.find((project) => project === param),
   calver: (param) => (CALVER.test(param) ? param : undefined),
   twin: (param) => (TWIN.test(param) ? param : undefined),
+  board: (param) => (BOARD_POLITIES.has(param) ? param : undefined),
 });

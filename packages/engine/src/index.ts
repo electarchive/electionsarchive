@@ -30,3 +30,9 @@ export {
   type Threshold,
 } from "./rules.ts";
 export { advance } from "./runoff.ts";
+export {
+  type ChamberSystem,
+  type ProjectedDistrict,
+  type Projection,
+  project,
+} from "./projection.ts";

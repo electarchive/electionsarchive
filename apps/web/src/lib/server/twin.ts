@@ -44,6 +44,7 @@ import {
 } from "#lib/format.js";
 import { caveatLabel, figure, figureLabel } from "#lib/indices.js";
 import { dated } from "#lib/live/format.js";
+import { boardPage, isBoard, type BoardPage } from "#lib/server/live-boards.js";
 import methodology from "#lib/live/methodology.json";
 import { odds } from "#lib/live/nation.js";
 import { sum } from "#lib/live/standing.js";
@@ -479,6 +480,12 @@ async function load(
   }
   if (head === "live" && rest.join("/") === "methodology") {
     return { kind: "methodology" as const, ...methodology };
+  }
+  if (head === "live" && rest.length > 0 && isBoard(rest.join("/"))) {
+    const found = await boardPage(rest.join("/"));
+    if (found != null) {
+      return found;
+    }
   }
   if (head === "live" && rest.length > 0) {
     return livePage(rest.join("/"), search.get("at"));
@@ -924,6 +931,9 @@ function markdown(
     }
     case "live": {
       return liveMarkdown(data, link);
+    }
+    case "board": {
+      return boardMarkdown(data, link);
     }
     case "election": {
       const named = new Map(
@@ -4866,6 +4876,121 @@ function hexMarkdown(
       .toArray()
       .join("\n"),
     ...(layout.cartogram == null ? [] : [m.twin_hexes_cartogram()]),
+  ];
+}
+
+function boardMarkdown(data: BoardPage, link: Link) {
+  const place =
+    new Intl.DisplayNames([getLocale()], { type: "region" }).of(
+      data.election.polity.toUpperCase(),
+    ) ?? data.election.polity.toUpperCase();
+  const clock = new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: data.election.timeZone,
+  });
+  const share = (value: number | null) =>
+    value == null ? "" : percent(value / 100, 2);
+  const lines = [
+    `# ${m.tally_title({ place })}`,
+    `${data.chamber.name}. ${m.tally_provisional()}. ${data.chambers
+      .map((chamber) => link(chamber.name, `live/${chamber.path}`))
+      .join(" · ")}`,
+    [
+      data.fetchedAt == null
+        ? null
+        : m.tally_updated({ time: clock.format(new Date(data.fetchedAt)) }),
+      m.tally_source({ publisher: data.election.publisher }),
+      data.election.url,
+    ]
+      .filter((line) => line != null)
+      .join(". "),
+  ];
+  const progress = data.progress;
+  if (!data.isShown) {
+    return [...lines, m.tally_paused()];
+  }
+  if (progress == null || (progress.votes ?? 0) === 0) {
+    return [
+      ...lines,
+      m.tally_waiting({ time: clock.format(new Date(data.election.closes)) }),
+    ];
+  }
+  return [
+    ...lines,
+    table(
+      [
+        m.tally_counted(),
+        m.tally_turnout(),
+        m.tally_votes(),
+        m.tally_blank(),
+        m.tally_null(),
+      ],
+      [
+        [
+          share(progress.counted),
+          share(progress.turnout) +
+            (progress.previousTurnout == null
+              ? ""
+              : ` (${share(progress.previousTurnout)} ${progress.previousElection ?? ""})`),
+          count(progress.votes ?? 0),
+          count(progress.blank ?? 0),
+          count(progress.null ?? 0),
+        ],
+      ],
+    ),
+    `## ${m.tally_projected_seats()}`,
+    m.tally_projected_note(),
+    ...(data.mismatches.length > 0
+      ? [m.tally_mismatch({ count: count(data.mismatches.length) })]
+      : []),
+    table(
+      [
+        m.tally_party(),
+        m.tally_votes(),
+        m.tally_share(),
+        m.tally_official_seats(),
+        m.tally_projected(),
+        m.tally_change(),
+      ],
+      data.parties.map((party) => [
+        party.name === party.short
+          ? party.short
+          : `${party.short} (${party.name})`,
+        count(party.votes),
+        share(party.share),
+        count(party.seats),
+        count(party.projected),
+        party.previousSeats == null
+          ? ""
+          : `${party.seats - party.previousSeats > 0 ? "+" : ""}${count(party.seats - party.previousSeats)}`,
+      ]),
+    ),
+    m.tally_majority({ seats: count(Math.floor(data.chamber.seats / 2) + 1) }),
+    `## ${m.tally_districts()}`,
+    table(
+      [
+        m.tally_district(),
+        m.tally_counted(),
+        m.tally_seats(),
+        m.tally_leader(),
+        m.tally_official_seats(),
+      ],
+      data.districts.map((district) => [
+        district.name,
+        share(district.counted),
+        count(district.magnitude),
+        district.leader?.short ?? "",
+        district.parties
+          .filter((party) => party.seats > 0 || party.projected > 0)
+          .map((party) =>
+            party.projected === party.seats
+              ? `${party.short} ${count(party.seats)}`
+              : `${party.short} ${count(party.seats)} (${m.tally_projected()} ${count(party.projected)})`,
+          )
+          .join(", "),
+      ]),
+    ),
   ];
 }
 
