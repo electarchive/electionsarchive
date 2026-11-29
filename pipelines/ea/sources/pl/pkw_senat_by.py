@@ -1,6 +1,7 @@
 import csv
 import html
 import io
+import json
 import re
 import subprocess
 import zipfile
@@ -26,7 +27,9 @@ BLOCK_2001 = date(2001, 9, 23)
 DATA_FILES = {
     date(2024, 7, 21): ("https://senat20240721.pkw.gov.pl/senat20240721/data/csv/{}_csv.1730206537.zip"),
     date(2025, 3, 16): ("https://wybory.gov.pl/senat20250316/data/csv/{}_csv.1746468685.zip"),
+    date(2026, 11, 22): ("https://wybory.gov.pl/senat20261122/data/csv/{}_csv.1795529763.zip"),
 }
+OWN_PARTIES = {date(2026, 11, 22)}
 DATA_NAMES = ("protokoly_po_obwodach", "kandydaci_senat")
 NOTICE_SOURCE_KEY = "notice"
 PKW_SOURCE_KEY = "pkw"
@@ -57,6 +60,7 @@ class Contest(TypedDict):
 
 
 NOTICES: list[tuple[str, date, str]] = [
+    ("DU/2026/1548", date(2026, 11, 22), "pdf"),
     ("DU/2025/354", date(2025, 3, 16), "pdf"),
     ("DU/2024/1102", date(2024, 7, 21), "html"),
     ("DU/2016/294", date(2016, 3, 6), "html"),
@@ -679,7 +683,7 @@ def roster(day: date) -> dict[int, dict[str, str]]:
     with zipfile.ZipFile(path) as archive:
         member = next(name for name in archive.namelist() if name.endswith(".csv"))
         rows = list(csv.DictReader(io.StringIO(archive.read(member).decode("utf-8-sig")), delimiter=";"))
-    return {int(row["Pozycja na liście"]): row for row in rows}
+    return {int(row["Pozycja na liście"] or index): row for index, row in enumerate(rows, 1)}
 
 
 def protocols(day: date) -> list[dict[str, str]]:
@@ -698,16 +702,19 @@ def members(day: date) -> set[str]:
     return found
 
 
-def labels() -> dict[str, str]:
+def labels(own: bool = False) -> dict[str, str]:
     found: dict[str, str] = {}
     for entry in contests():
+        if (entry["date"] in OWN_PARTIES) != own:
+            continue
         for person in entry["cands"]:
             label = committee_label(person["committee"])
             if label is not None:
                 found.setdefault(label.casefold(), label)
     for day in DATA_FILES:
-        for label in members(day):
-            found.setdefault(label.casefold(), label)
+        if (day in OWN_PARTIES) == own:
+            for label in members(day):
+                found.setdefault(label.casefold(), label)
     return found
 
 
@@ -747,15 +754,21 @@ def registry() -> Package:
         attribution="Źródło danych: Państwowa Komisja Wyborcza",
     )
     for eli, day, kind in NOTICES:
-        p.artifact(raw.cached(SOURCE, notice_url(eli, kind)), PKW_SOURCE if day in DATA_FILES else NOTICE_SOURCE)
+        if day not in OWN_PARTIES:
+            p.artifact(raw.cached(SOURCE, notice_url(eli, kind)), PKW_SOURCE if day in DATA_FILES else NOTICE_SOURCE)
     for day in DATA_FILES:
-        for address in data_urls(day):
-            p.artifact(raw.cached(SOURCE, address), PKW_SOURCE)
-    for label in sorted(labels().values()):
+        if day not in OWN_PARTIES:
+            for address in data_urls(day):
+                p.artifact(raw.cached(SOURCE, address), PKW_SOURCE)
+    add_parties(p, labels())
+    return p
+
+
+def add_parties(p: Package, found: dict[str, str]) -> None:
+    for label in sorted(found.values()):
         id = party_key(label)
         p.add("party", id=id, kind=party_kind(label), polity_id=polity())
         p.name(id, display(label, "pl") if label == label.upper() else label, "pl", "official")
-    return p
 
 
 def first_day(entry: Contest) -> date:
@@ -801,10 +814,17 @@ def senate_by(first: date) -> Package:
     source = PKW_SOURCE if modern else NOTICE_SOURCE
     people = roster(first) if modern else {}
     protocol = protocols(first) if modern else []
-    p.uses(raw.cached(SOURCE, notice_url(notice[0], notice[2])))
-    if modern:
+    own = first in OWN_PARTIES
+    if own:
+        p.artifact(raw.cached(SOURCE, notice_url(notice[0], notice[2])), PKW_SOURCE)
         for address in data_urls(first):
-            p.uses(raw.cached(SOURCE, address))
+            p.artifact(raw.cached(SOURCE, address), PKW_SOURCE)
+        add_parties(p, labels(own=True))
+    else:
+        p.uses(raw.cached(SOURCE, notice_url(notice[0], notice[2])))
+        if modern:
+            for address in data_urls(first):
+                p.uses(raw.cached(SOURCE, address))
     elections: dict[tuple[date, int], str] = {}
     previous: dict[str, str] = {}
     for entry in sorted(mine, key=lambda item: (item["round"], item["date"], item["district"])):
@@ -892,7 +912,11 @@ def senate_by(first: date) -> Package:
         )
         p.add("note", id=key("note", result_set), entity_id=result_set, kind="methodology", body_md=method, lang="en")
         p.add(
-            "citation", id=key("citation", result_set), entity_id=result_set, source_id=source, locator=entry["locator"]
+            "citation",
+            id=key("citation", result_set),
+            entity_id=result_set,
+            source_id=source,
+            locator=json.dumps(entry["locator"]),
         )
         unit = key("unit", day, round_number, district)
         p.add(
