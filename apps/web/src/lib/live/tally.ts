@@ -376,14 +376,9 @@ function constituenciesOf(doc: Doc, chamber: BoardChamber) {
         tally.options.map((option) => option.seats ?? 0),
       ),
     );
-    const previous = sum(
-      tallies.flatMap((tally) =>
-        (tally.previous_options ?? []).map((option) => option.seats ?? 0),
-      ),
-    );
     const fixed =
       system.magnitudes?.[id] ?? (isLists ? undefined : system.magnitude);
-    const seats = fixed ?? (stated > 0 ? stated : previous);
+    const seats = fixed ?? stated;
     const entries = isLists
       ? tallies.flatMap((tally) =>
           tally.options.map((option) => ({
