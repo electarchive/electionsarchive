@@ -2068,6 +2068,37 @@ def _follow(
         )
 
 
+def _revive(conn: Connection, stage: Stage) -> None:
+    kinds = [
+        kind
+        for (kind,) in conn.execute("select unnest(enum_range(null::entity_type))::text").fetchall()
+        if kind in stage.tables and "id" in stage.tables[kind]
+    ]
+    if not kinds:
+        return
+    conn.execute("drop table if exists apply_revive")
+    conn.execute(
+        sql.SQL(
+            """create temporary table apply_revive as select e.id from entity e
+               where e.retired_by is not null and e.retired_by <> current_setting('ea.changeset_id')::uuid
+                 and exists (select from entity_retirement r where r.entity_id = e.id and starts_with(r.reason, {}))
+                 and e.id in ({}){}"""
+        ).format(
+            sql.Literal(checks.DROPPED),
+            sql.SQL(" union all ").join(sql.SQL("select id from {}").format(stage.staged(kind)) for kind in kinds),
+            sql.SQL(" and e.id not in (select entity_id from {})").format(stage.staged("entity_retirement"))
+            if "entity_retirement" in stage.tables
+            else sql.SQL(""),
+        )
+    )
+    conn.execute("delete from entity_retirement where entity_id in (select id from apply_revive)")
+    conn.execute("delete from note where kind = 'retired' and entity_id in (select id from apply_revive)")
+    back = conn.execute("update entity set retired_by = null where id in (select id from apply_revive)").rowcount
+    conn.execute("drop table apply_revive")
+    if back:
+        print(f"{back:,} retired entities the changeset declares again are live again", flush=True)
+
+
 def _refuse_merged(conn: Connection, changeset_id: str, tables: set[str]) -> None:
     stray = checks.merged(conn, changeset_id, tables)
     if stray:
@@ -2208,6 +2239,7 @@ def publish(conn: Connection, changeset_id: str, reviewer: str | None = None) ->
                 ).format(stage.staged("name")),
                 [stage.pipeline, stage.pipeline],
             )
+        _revive(conn, stage)
         deferred = _deferred(conn, stage)
         for table in stage.tables:
             _publish_table(conn, stage, table, deferred)

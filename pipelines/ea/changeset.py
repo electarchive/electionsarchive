@@ -110,7 +110,12 @@ class Snapshot:
             while self.survivors[entity] in self.survivors:
                 self.survivors[entity] = self.survivors[self.survivors[entity]]
         self.retired: dict[UUID, UUID] = dict(
-            conn.execute("select id, retired_by from entity where retired_by is not null").fetchall()
+            conn.execute(
+                """select e.id, e.retired_by from entity e
+                   left join entity_retirement r on r.entity_id = e.id
+                   where e.retired_by is not null and not coalesce(starts_with(r.reason, %s), false)""",
+                [checks.DROPPED],
+            ).fetchall()
         )
         constant = conn.execute(
             r"""select c.relname, a.attname, pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d

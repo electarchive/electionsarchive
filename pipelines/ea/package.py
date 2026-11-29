@@ -1799,7 +1799,7 @@ def _bury(conn: Connection, loaded: list[Loaded]) -> None:
         added = conn.execute(
             """insert into entity_retirement (entity_id, reason) select id, %s from pkg_bury
                on conflict (entity_id) do nothing""",
-            [f"no longer in package {item.key} (v{item.version})"],
+            [f"{checks.DROPPED}package {item.key} (v{item.version})"],
         ).rowcount
         conn.execute(
             """update entity set retired_by = current_setting('ea.changeset_id')::uuid

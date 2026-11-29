@@ -26,6 +26,7 @@ UNFOLLOWED = {
     ("entity_retirement", "entity_id"),
     ("entity_subtype_drop", "entity_id"),
 }
+DROPPED = "no longer in "
 RETIREMENT_CLEARS = ("name", "slug", "external_id", "label", "search_document")
 RETIREMENT_IGNORES = (
     *RETIREMENT_CLEARS,

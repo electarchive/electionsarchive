@@ -45,7 +45,7 @@ def emit() -> list[Path]:
                 [kind],
             ).fetchall()
             for id, pipeline, origin in rows:
-                found[pipeline].append((id, f"no longer in {origin}"))
+                found[pipeline].append((id, f"{checks.DROPPED}{origin}"))
             print(f"{kind}: {len(rows):,} bare entities", flush=True)
         snapshot = Snapshot(conn)
         folders: list[Path] = []
