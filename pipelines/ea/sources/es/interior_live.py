@@ -1,5 +1,6 @@
 import hashlib
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,8 @@ VPN_USED = Path.home() / ".local" / "state" / "vpn" / "es.used"
 
 clients: dict[str, httpx.Client] = {}
 kept: dict[str, tuple[tuple[int, int], bytes]] = {}
+fresh: dict[str, float] = {}
+MUNI_EVERY_S = 90
 
 
 def client(proxy: str | None) -> httpx.Client:
@@ -79,7 +82,7 @@ def collect(proxy: str | None) -> dict[str, tuple[bytes, str]]:
                 pages[isle] = (get(http, isle), ".json")
             muni = scope_url(scope, chamber, 90)
             mark = progress(row)
-            if muni in kept and kept[muni][0] == mark:
+            if muni in kept and (kept[muni][0] == mark or time.monotonic() - fresh.get(muni, 0) < MUNI_EVERY_S):
                 pages[muni] = (kept[muni][1], ".json")
             else:
                 wanted.append((muni, mark))
@@ -87,6 +90,7 @@ def collect(proxy: str | None) -> dict[str, tuple[bytes, str]]:
         for (url, mark), content in zip(wanted, pool.map(lambda w: fetch_or_none(http, w[0]), wanted), strict=True):
             if content is not None:
                 kept[url] = (mark, content)
+                fresh[url] = time.monotonic()
                 pages[url] = (content, ".json")
             elif url in kept:
                 pages[url] = (kept[url][1], ".json")
