@@ -2,7 +2,7 @@ import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -360,7 +360,7 @@ def regressions(conn: Connection, feed: str, key: str, doc: dict[str, Any]) -> l
 SOURCE = "es.interior_live"
 VERSION = "1"
 FEED = "es.interior_live.2026-11-29"
-DAY = "2026-11-29"
+DAY = date(2026, 11, 29)
 BEFORE = "es/2023-07-23-general"
 PUBLISHER = "Ministerio del Interior"
 TITLE = "Elecciones Generales 2026: difusión de resultados provisionales"
