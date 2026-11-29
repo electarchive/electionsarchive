@@ -355,3 +355,138 @@ def regressions(conn: Connection, feed: str, key: str, doc: dict[str, Any]) -> l
         if (district.get("votes") or 0) < (old.get("votes") or 0):
             lines.append(f"{key} {district['code']}: votes fell from {old.get('votes')} to {district.get('votes')}")
     return lines
+
+
+SOURCE = "es.interior_live"
+VERSION = "1"
+FEED = "es.interior_live.2026-11-29"
+DAY = "2026-11-29"
+BEFORE = "es/2023-07-23-general"
+PUBLISHER = "Ministerio del Interior"
+TITLE = "Elecciones Generales 2026: difusión de resultados provisionales"
+SITE = "https://resultados.29neleccionesgenerales.es/"
+
+
+def seats_of(folder: Path) -> dict[str, dict[str, int]]:
+    index = json.loads((folder / "index.json").read_text())
+    seats: dict[str, dict[str, int]] = {chamber: {} for chamber in CHAMBERS}
+    for url, name in index.items():
+        if "/scope/data/getScopeData/" not in url:
+            continue
+        chamber = next((c for c, (a, b) in CHAMBERS.items() if f"/{a}/{b}/" in url), None)
+        level = url.rsplit("/", 1)[-1]
+        if chamber is None or level not in {"30", "70"}:
+            continue
+        for row in json.loads((folder / name).read_text()).get("mapa") or []:
+            count = row.get("escrutinio") or {}
+            if isinstance(row.get("codigo"), str) and isinstance(count.get("cargos"), int):
+                seats[chamber][row["codigo"]] = count["cargos"]
+    return seats
+
+
+def build() -> Path:
+    """Write the package es.interior_live/all: the 2026 general election with its Congreso and Senado contests, one per
+    constituency. Each contest takes its district, electoral system, body, and name from the 2023 contest for the same
+    constituency, and its seats from the scope files of Interior's results site in the latest stored frame."""
+    from ea.package import Draft
+    from ea.store import connect
+
+    with connect() as conn:
+        found = conn.execute(
+            "select path from live.fetch where feed_id = %s and status = 'frame' order by id desc limit 1", [FEED]
+        ).fetchone()
+        if found is None:
+            raise LookupError(f"{FEED} has no stored frame")
+        seats = seats_of(Path(found[0]))
+        before = conn.execute(
+            """select c.kind, c.body_id, c.district_area_id, a.scheme_code, ac.code, c.magnitude, c.electoral_system_id,
+                      c.default_result_kind, s.path, n.text
+               from slug p join contest c on c.election_id = p.entity_id
+               join slug s on s.entity_id = c.id and s.is_current
+               join area a on a.id = c.district_area_id
+               join lateral (select code from area_code where area_id = a.id order by valid nulls first limit 1) ac
+                 on true
+               join lateral (select text from name where entity_id = c.id and is_preferred and lang = 'en' limit 1) n
+                 on true
+               where p.path = %s and p.is_current""",
+            [BEFORE],
+        ).fetchall()
+        cs = Draft(
+            conn,
+            pipeline=SOURCE,
+            version=VERSION,
+            summary=(
+                "The 2026 Spanish general election, with its Congreso and Senado contests by constituency and each "
+                "constituency's seats, from the Ministry of the Interior's results site"
+            ),
+            polity="ES",
+        )
+        spain = cs.polity("ES")
+        source = cs.source(PUBLISHER, TITLE)
+        cs.add(
+            "source",
+            id=source,
+            kind="official_body",
+            publisher=PUBLISHER,
+            title=TITLE,
+            url=SITE,
+            license="Reuse under Ley 37/2007 with the source cited",
+            attribution="Origen de los datos: Ministerio del Interior.",
+        )
+        election = cs.key("es.election", f"{DAY}:general")
+        cs.add("election", id=election, polity_id=spain, kind="general", date_from=DAY, date_to=DAY, status="held")
+        cs.add(
+            "name",
+            entity_id=election,
+            text="2026 Spanish general election",
+            lang="en",
+            kind="official",
+            is_preferred=True,
+        )
+        cs.add(
+            "name",
+            entity_id=election,
+            text="Elecciones generales de 2026",
+            lang="es",
+            kind="native",
+            is_preferred=False,
+        )
+        path = f"es/{DAY}-general"
+        cs.add("slug", path=path, entity_id=election)
+        totals = {"congreso": 0, "senado": 0}
+        for kind, body, area, scheme, code, magnitude, system, default, old, label in sorted(
+            before, key=lambda r: r[8]
+        ):
+            chamber = "congreso" if kind == "list_allocation" else "senado"
+            stated = seats[chamber].get(code)
+            if chamber == "congreso":
+                if stated is None:
+                    raise ValueError(f"Interior gives no Congreso seats for {code}")
+                magnitude = stated
+            elif stated is not None and stated != magnitude:
+                raise ValueError(f"Senado {code}: Interior gives {stated} seats, 2023 had {magnitude}")
+            totals[chamber] += magnitude
+            contest = cs.key(f"es.{chamber}.contest", f"{DAY}:{code}")
+            cs.add(
+                "contest",
+                id=contest,
+                election_id=election,
+                kind=kind,
+                body_id=body,
+                district_area_id=area,
+                magnitude=magnitude,
+                electoral_system_id=system,
+                default_result_kind=default,
+            )
+            cs.add("name", entity_id=contest, text=label, lang="en", kind="official", is_preferred=True)
+            cs.add("slug", path=f"{path}/{old.split('/', 2)[2]}", entity_id=contest)
+        if totals != {"congreso": 350, "senado": 208}:
+            raise ValueError(f"seats add up to {totals}, not 350 deputies and 208 senators")
+        return cs.write()
+
+
+def emit() -> None:
+    from ea import package
+
+    build()
+    package.run("load", [f"{SOURCE}/all"])
