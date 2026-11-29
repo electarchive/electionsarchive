@@ -16,6 +16,7 @@ export type BoardElection = {
   timeZone: string;
   publisher: string;
   url: string;
+  map: string | null;
   chambers: Array<BoardChamber>;
 };
 
@@ -42,6 +43,7 @@ export const BOARDS: Array<BoardElection> = [
     timeZone: "Europe/Madrid",
     publisher: "Ministerio del Interior",
     url: "https://resultados.29neleccionesgenerales.es/",
+    map: "es-provinces",
     chambers: [
       {
         key: "congreso",

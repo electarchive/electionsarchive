@@ -1,10 +1,12 @@
 <script lang="ts">
-  import shapes from "#lib/live/es-provinces.json";
+  import { MAPS } from "#lib/live/maps.js";
 
   const {
+    map,
     districts,
     label,
   }: {
+    map: string;
     districts: Array<{
       code: string;
       name: string;
@@ -17,10 +19,16 @@
   const byCode = $derived(
     new Map(districts.map((district) => [district.code, district])),
   );
-  const paths: Array<[string, string]> = Object.entries(shapes.paths);
+  const shapes = $derived(MAPS[map] ?? null);
+  const paths = $derived(shapes == null ? [] : Object.entries(shapes.paths));
 </script>
 
-<svg viewBox={shapes.viewBox} role="img" aria-label={label} class="inline-full">
+<svg
+  viewBox={shapes?.viewBox}
+  role="img"
+  aria-label={label}
+  class="inline-full"
+>
   {#each paths as [code, d] (code)}
     {const district = $derived(byCode.get(code))}
     <path

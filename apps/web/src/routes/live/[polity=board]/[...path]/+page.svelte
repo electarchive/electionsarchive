@@ -212,10 +212,11 @@
           </p>
         {/if}
       </div>
-      {#if board.chamber.key === board.chambers[0]?.key}
+      {#if board.election.map != null && board.chamber.key === board.chambers[0]?.key}
         <div class="grid content-start gap-3">
           <h2 class="heading text-lg!">{m.tally_map_title()}</h2>
           <ProvinceMap
+            map={board.election.map}
             districts={board.districts}
             label={m.tally_map_title()}
           />

@@ -64,6 +64,7 @@ async function build(
       timeZone: board.timeZone,
       publisher: board.publisher,
       url: board.url,
+      map: board.map,
     },
     chamber: {
       key: chamber.key,

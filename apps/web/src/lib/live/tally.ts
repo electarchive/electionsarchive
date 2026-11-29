@@ -104,7 +104,14 @@ export type BoardPage = {
   path: string;
   election: Pick<
     BoardElection,
-    "path" | "polity" | "date" | "closes" | "timeZone" | "publisher" | "url"
+    | "path"
+    | "polity"
+    | "date"
+    | "closes"
+    | "timeZone"
+    | "publisher"
+    | "url"
+    | "map"
   >;
   chamber: { key: string; name: string; seats: number };
   chambers: Array<{ key: string; name: string; path: string }>;
