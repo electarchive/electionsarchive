@@ -22,6 +22,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { idle } from "#lib/idle.js";
   import { m } from "#lib/paraglide/messages.js";
+  import { SIGN_IN, toSignIn } from "#lib/sign-in.js";
   import { cn } from "#lib/utils.js";
 
   const LINKS = [
@@ -58,10 +59,6 @@
   let Menus = $state<typeof HeaderMenus | null>(null);
   let initial = $state<"theme" | "account" | "menu" | null>(null);
   let loading: Promise<void> | undefined;
-
-  const signIn = $derived(
-    `${resolve("/sign-in")}?next=${encodeURIComponent(page.url.pathname)}`,
-  );
 
   function current(href: string) {
     return page.url.pathname === href ||
@@ -151,7 +148,7 @@
 {/snippet}
 
 {#snippet signInButton()}
-  <Button href={signIn} variant="ghost">
+  <Button href={SIGN_IN} onclick={toSignIn} variant="ghost">
     {m.sign_in_submit()}
   </Button>
 {/snippet}
@@ -204,7 +201,6 @@
       <Menus
         links={LINKS}
         {current}
-        {signIn}
         {initial}
         {themeTrigger}
         {accountTrigger}

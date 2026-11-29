@@ -26,11 +26,11 @@
   import { palette } from "#lib/palette.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { locales } from "#lib/paraglide/runtime.js";
+  import { SIGN_IN, toSignIn } from "#lib/sign-in.js";
 
   const {
     links,
     current,
-    signIn,
     initial,
     themeTrigger,
     accountTrigger,
@@ -44,7 +44,6 @@
       icon: typeof ArrowLeftRightIcon;
     }>;
     current: (href: string) => "page" | undefined;
-    signIn: string;
     initial: "theme" | "account" | "menu" | null;
     themeTrigger: Snippet<[Record<string, unknown>]>;
     accountTrigger: Snippet<[Record<string, unknown>]>;
@@ -216,7 +215,7 @@
           <p class="text-[0.8125rem]/snug text-pretty text-muted-foreground">
             {m.header_sign_in_about()}
           </p>
-          <Button href={signIn} class="block-10">
+          <Button href={SIGN_IN} onclick={toSignIn} class="block-10">
             <LogInIcon />
             {m.sign_in_submit()}
           </Button>
