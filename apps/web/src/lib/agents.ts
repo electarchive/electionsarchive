@@ -2,6 +2,8 @@ import { m } from "#lib/paraglide/messages.js";
 
 export const INSTALL = "npx skills add electarchive/electionsarchive";
 
+export const SCENE = { width: 1200, height: 480 };
+
 const command = (...words: Array<string>) => words.join(" ");
 
 export function connect(origin: string) {

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import satori from "satori";
 import { render as markup } from "svelte/server";
+import { SCENE } from "#lib/agents.js";
 import AgentsScene from "#lib/components/agents-scene.svelte";
 import { countryName, describe } from "#lib/downloads.js";
 import { date, percent } from "#lib/format.js";
@@ -210,7 +211,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
     error(404);
   }
   if (params.path === "agents.png") {
-    return image(await remember("og:agents:v2", agents));
+    return image(await remember("og:agents:v3", agents));
   }
   const segments = params.path
     .slice(0, -4)
@@ -322,8 +323,8 @@ async function agents() {
           props: {
             src: `data:image/svg+xml;utf8,${encodeURIComponent(markup(AgentsScene).body)}`,
             width,
-            height: Math.round((width * 520) / 1200),
-            style: { marginTop: 4 },
+            height: Math.round((width * SCENE.height) / SCENE.width),
+            style: { marginTop: 24 },
           },
         },
       ],
