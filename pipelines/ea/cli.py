@@ -304,7 +304,13 @@ def main() -> None:
             if args.action == "check":
                 from ea import live_check
 
-                raise SystemExit(live_check.feed_view(args.feed, args.contest) if args.feed else live_check.run())
+                raise SystemExit(
+                    live_check.board_view()
+                    if args.feed == "boards"
+                    else live_check.feed_view(args.feed, args.contest)
+                    if args.feed
+                    else live_check.run()
+                )
             if args.action == "run":
                 live.run(args.poller, args.once)
             elif args.action == "backfill":

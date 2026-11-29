@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import re
 import threading
@@ -9,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from datetime import UTC, date, datetime
 from statistics import median
+from types import ModuleType
 from urllib.parse import urlsplit
 
 import httpx
@@ -418,6 +420,7 @@ def run() -> int:
         switches = conn.execute("select name, shown, changed_at from live.switch order by name").fetchall()
         local, sampled = hubs(conn)
         big_mayors = mayors(conn)
+        boarded = boards(conn)
 
     paths = [("page national", f"/live/us/{ELECTION}")]
     paths += [(f"page {state}", f"/live/us/{state.lower()}/{ELECTION}") for state in STATES]
@@ -521,6 +524,7 @@ def run() -> int:
 
     rows += served
     rows += big_mayors
+    rows += boarded
     rows.append(("info", "hubs", sampled))
     rows += [
         ("info", f"switch {name}", f"{'on' if shown else 'off'} since {changed:%Y-%m-%d %H:%M %Z}")
@@ -535,3 +539,161 @@ def run() -> int:
     yellow = sum(1 for row in rows if row[0] == "yellow")
     print(f"\n{green} green, {yellow} yellow, {red} red")
     return 1 if red else 0
+
+
+BOARD_ADAPTERS = {"es.interior_live"}
+
+
+def boards(conn: Connection) -> list[tuple[str, str, str]]:
+    from ea.sources.es import interior_live
+
+    rows: list[tuple[str, str, str]] = []
+    now = datetime.now(UTC)
+    feeds = conn.execute(
+        """select f.id, f.adapter, f.params, f.interval_s,
+             (select max(fetched_at) from live.fetch x where x.feed_id = f.id),
+             (select status from live.fetch x where x.feed_id = f.id order by id desc limit 1),
+             (select detail from live.fetch x where x.feed_id = f.id order by id desc limit 1)
+           from live.feed f where f.enabled and f.adapter = any(%s) order by f.id""",
+        [sorted(BOARD_ADAPTERS)],
+    ).fetchall()
+    for feed, _, params, interval, fetched, last, detail in feeds:
+        notes = []
+        ok = fetched is not None
+        if fetched is not None:
+            age = max(0, (now - fetched).total_seconds())
+            ok = age <= max(300, 5 * interval)
+            notes.append(f"last poll {int(age)} s ago")
+        if last == "error":
+            ok = False
+            notes.append(f"last status error: {(detail or '').splitlines()[-1][:80] if detail else ''}")
+        opened = conn.execute(
+            "select kind, count(*) from live.issue where feed_id = %s and not resolved group by 1", [feed]
+        ).fetchall()
+        if any(kind == "drop" for kind, _ in opened):
+            ok = False
+        if opened:
+            notes.append("issues " + ", ".join(f"{kind} {count}" for kind, count in opened))
+        rows.append((verdict(ok), f"board feed {feed}", "; ".join(notes)))
+        latest = {
+            key: doc
+            for key, doc in conn.execute(
+                """select distinct on (key) key, doc from live.board
+                   where feed_id = %s and key not like '%%/%%' order by key, as_of desc""",
+                [feed],
+            ).fetchall()
+        }
+        for chamber, doc in sorted(latest.items()):
+            nation = doc["nation"]
+            districts = doc["districts"]
+            problems = []
+            for field in ("votes", "valid", "blank", "null", "tables_counted"):
+                total = sum(d.get(field) or 0 for d in districts)
+                if total != (nation.get(field) or 0):
+                    problems.append(f"{field}: provinces sum to {total}, nation says {nation.get(field)}")
+            seats = sum(o.get("seats") or 0 for o in nation["options"])
+            if seats > {"congreso": 350, "senado": 208}.get(chamber, seats):
+                problems.append(f"{seats} official seats")
+            for district in districts:
+                share = district.get("counted_share") or 0
+                if not 0 <= share <= 100:
+                    problems.append(f"{district['code']} counted {share}")
+                if (district.get("votes") or 0) > (district.get("electorate") or 0) > 0:
+                    problems.append(f"{district['code']} votes exceed the electorate")
+            sample = sorted(districts, key=lambda d: -(d.get("votes") or 0))[:3]
+            for district in sample:
+                units = conn.execute(
+                    """select doc->'units' from live.board where feed_id = %s and key = %s
+                       order by as_of desc limit 1""",
+                    [feed, f"{chamber}/{district['code']}"],
+                ).fetchone()
+                if units is None or not units[0]:
+                    continue
+                total = sum(u.get("votes") or 0 for u in units[0])
+                if total and abs(total - (district.get("votes") or 0)) > 0.002 * total:
+                    problems.append(
+                        f"{district['code']} municipalities sum to {total} votes, the province says {district.get('votes')}"
+                    )
+            rows.append(
+                (
+                    verdict(not problems),
+                    f"board {feed} {chamber}",
+                    "; ".join(problems[:4])
+                    or f"counted {nation.get('counted_share')}%, {nation.get('votes')} votes, {seats} official seats",
+                )
+            )
+            rows += against_source(feed, params, chamber, doc, interior_live)
+            rows += against_pages(feed, chamber, doc)
+    return rows
+
+
+def board_view() -> int:
+    with connect() as conn:
+        rows = boards(conn)
+    width = max((len(row[1]) for row in rows), default=0)
+    for color, name, reason in rows:
+        print(f"{color.upper():5}  {name:<{width}}  {reason}")
+    return 1 if any(row[0] == "red" for row in rows) else 0
+
+
+def against_source(feed: str, params: dict, chamber: str, doc: dict, adapter: ModuleType) -> list[tuple[str, str, str]]:
+    try:
+        http = adapter.client(params.get("proxy"))
+        live = adapter.tally(json.loads(adapter.get(http, adapter.scope_url(adapter.NATION, chamber, 30)))["scope"])
+    except Exception as error:
+        return [("yellow", f"source {feed} {chamber}", f"official backend unreachable: {error}"[:160])]
+    stored = doc["nation"]
+    if live.get("sent") != stored.get("sent"):
+        return [
+            (
+                "info",
+                f"source {feed} {chamber}",
+                f"official update {live.get('sent')} is newer than the stored {stored.get('sent')}",
+            )
+        ]
+    fields = ("tables_counted", "votes", "valid", "blank", "null", "abstention", "counted_share", "turnout")
+    wrong = [f"{f} {stored.get(f)} vs {live.get(f)}" for f in fields if stored.get(f) != live.get(f)]
+    theirs = {o["code"]: (o["votes"], o["seats"]) for o in live["options"]}
+    ours = {o["code"]: (o["votes"], o["seats"]) for o in stored["options"]}
+    if theirs != ours:
+        wrong.append(f"{sum(1 for k in theirs.keys() | ours.keys() if theirs.get(k) != ours.get(k))} parties differ")
+    return [
+        (
+            verdict(not wrong),
+            f"source {feed} {chamber}",
+            "; ".join(wrong) or f"update {live.get('sent')} matches field by field",
+        )
+    ]
+
+
+def against_pages(feed: str, chamber: str, doc: dict) -> list[tuple[str, str, str]]:
+    rows = []
+    path = "/live/es/2026-11-29-general" + ("" if chamber == "congreso" else f"/{chamber}")
+    for web in WEBS:
+        label = urlsplit(web).netloc
+        try:
+            response = httpx.get(f"{web}{path}.json", timeout=20, follow_redirects=True)
+        except httpx.HTTPError as error:
+            rows.append(("red", f"page {chamber} @{label}", str(error)[:120]))
+            continue
+        if response.status_code != 200:
+            rows.append(("red", f"page {chamber} @{label}", f"HTTP {response.status_code}"))
+            continue
+        served = response.json()
+        served = served.get("data", served) if isinstance(served, dict) else served
+        progress = served.get("progress") or {}
+        nation = doc["nation"]
+        problems = []
+        if (nation.get("votes") or 0) > 0:
+            if progress.get("votes") not in (nation.get("votes"), None):
+                problems.append(f"votes {progress.get('votes')} vs stored {nation.get('votes')} (cache lag?)")
+            if served.get("mismatches"):
+                problems.append(f"projection differs from official seats in {len(served['mismatches'])} districts")
+        for twin in ("", ".md"):
+            answer = httpx.get(f"{web}{path}{twin}", timeout=20, follow_redirects=True)
+            if answer.status_code != 200:
+                problems.append(f"{twin or 'html'} HTTP {answer.status_code}")
+        rows.append(
+            (verdict(not problems), f"page {chamber} @{label}", "; ".join(problems) or "serves the stored board")
+        )
+    return rows
