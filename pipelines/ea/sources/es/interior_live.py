@@ -46,7 +46,7 @@ class Challenged(Exception):
 def get(http: httpx.Client, url: str) -> bytes:
     response = http.get(url)
     if response.headers.get("x-amzn-waf-action") == "challenge":
-        raise Challenged(f"{url} answered HTTP {response.status_code} with an AWS WAF challenge")
+        raise Challenged(f"AWS WAF challenge (HTTP {response.status_code}) at {url}")
     response.raise_for_status()
     content = response.content
     json.loads(content)
