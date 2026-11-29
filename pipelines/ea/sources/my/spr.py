@@ -3,9 +3,12 @@ import json
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid5
+
+import httpx
 
 from ea import changeset, package, raw
 from ea.package import Package
@@ -14,6 +17,9 @@ SOURCE = "my.spr"
 PORTAL = "https://opendata.spr.gov.my"
 CATALOG = f"{PORTAL}/data/_index.json"
 FILES = {"pru": "keputusan-pru", "dun": "keputusan-pru-dun", "prk": "keputusan-prk"}
+DASHBOARD = "https://dashboard.spr.gov.my/api/v1"
+FEEDS = {"PILIHAN RAYA UMUM DEWAN UNDANGAN NEGERI MELAKA KE-16": "2026-03"}
+FEED_NAMES = ("calondun", "keputusan")
 ROLL = "daftar-pemilih-induk-2012-2025"
 CENTRES = "dppr-pru-prn-prk-2008-keatas"
 # The 2013 and 2018 general election files print no electorate. The master roll gives one for each polling district,
@@ -81,6 +87,7 @@ STATE_DAYS = {
     # Media statement 18/2026 of the Election Commission (12 June 2026) sets both polling days.
     "PILIHAN RAYA UMUM DEWAN NEGERI JOHOR KE-16": date(2026, 7, 11),
     "PILIHAN RAYA UMUM DEWAN NEGERI, NEGERI SEMBILAN KE-16": date(2026, 8, 1),
+    "PILIHAN RAYA UMUM DEWAN UNDANGAN NEGERI MELAKA KE-16": date(2026, 11, 14),
 }
 # Polling days of by-elections, keyed by the contest's seat code and year, each with the Commission's media statement
 # that gives it: the statement on the eve of polling, or the one that fixed the election's dates. For 2019 through
@@ -183,12 +190,49 @@ def key(kind: str, *parts: object) -> str:
 
 SOURCE_ID = key("source", SOURCE)
 STATEMENTS_ID = key("source", "kenyataan-media")
+DASHBOARD_ID = key("source", "dashboard")
 DEWAN_RAKYAT = key("body", "dewan-rakyat")
 SYSTEM = key("electoral_system", "fptp")
 
 
+def feed_url(code: str, name: str) -> str:
+    return f"{DASHBOARD}/{code}/{name}"
+
+
+def stream(url: str) -> None:
+    if url in raw.keys(SOURCE):
+        return
+    lines: list[str] = []
+    with httpx.stream(
+        "GET",
+        url,
+        headers={"User-Agent": raw.USER_AGENT, "Accept": "text/event-stream"},
+        proxy=raw.PROXY,
+        timeout=60,
+    ) as response:
+        response.raise_for_status()
+        for line in response.iter_lines():
+            if line.startswith("data:"):
+                lines.append(line.removeprefix("data:").strip())
+            elif not line and lines:
+                break
+    raw.store(
+        SOURCE,
+        url,
+        "\n".join(lines).encode(),
+        suffix=".json",
+        retrieved_at=datetime.now(UTC),
+        media_type="application/json",
+    )
+
+
 def fetch() -> None:
     raw.fetch(SOURCE, CATALOG, suffix=".json")
+    raw.fetch(SOURCE, f"{DASHBOARD}/pilihanraya", suffix=".json")
+    for code in FEEDS.values():
+        raw.fetch(SOURCE, feed_url(code, "dppr"), suffix=".json")
+        for name in FEED_NAMES:
+            stream(feed_url(code, name))
     for slug in [*FILES.values(), ROLL, CENTRES]:
         raw.fetch(SOURCE, data_url(slug), suffix=".json")
     for _, url in BY_DAYS.values():
@@ -319,7 +363,50 @@ def rows() -> list[Row]:
             fixed = STATUS_FIXES.get((year, clean(r["NEGERI"]), seat[0] if seat else "", ballot))
             if fixed is not None and fixed != status:
                 out[-1] = replace(out[-1], status=fixed, corrected=status)
+    for name, code in FEEDS.items():
+        out.extend(dashboard_rows(name, code))
     return _named(out)
+
+
+def feed(code: str, name: str) -> dict[str, Any]:
+    return json.loads(raw.cached(SOURCE, feed_url(code, name)).path.read_text())
+
+
+def dashboard_rows(event: str, code: str) -> list[Row]:
+    held = next(
+        r for r in json.loads(raw.cached(SOURCE, f"{DASHBOARD}/pilihanraya").path.read_text()) if r["Kod"] == code
+    )
+    results = {r["KodDun"]: r for r in feed(code, "keputusan")["data"]}
+    electorate = {
+        r["KodDun"]: int(r["Jumlah"]) for r in json.loads(raw.cached(SOURCE, feed_url(code, "dppr")).path.read_text())
+    }
+    year = int(held["TarikhPengundian"][:4])
+    out: list[Row] = []
+    for c in feed(code, "calondun")["data"]:
+        result = results[c["KodDun"]]
+        abbreviation = ALIASES.get(clean(c["NamaSingkatanParti"]), clean(c["NamaSingkatanParti"]))
+        out.append(
+            Row(
+                event,
+                year,
+                "state",
+                clean(c["Negeri"]),
+                (f"P.{c['KodParlimen']}", clean(c["NamaParlimen"])),
+                (f"N.{c['KodDun'][-2:]}", clean(c["NamaDun"])),
+                clean(c["NamaUndiCalon"]),
+                None,
+                clean(c["Parti"]),
+                abbreviation,
+                number(c["BilUndi"]),
+                clean(c["StatusCalon"]),
+                result["Majoriti"],
+                result["UndiTakKembali"],
+                result["UndiTolak"],
+                decimal(result["PeratusUndi"]),
+                electorate[c["KodDun"]],
+            )
+        )
+    return out
 
 
 def _named(out: list[Row]) -> list[Row]:
@@ -631,6 +718,16 @@ def registry() -> Package:
     )
     for url in sorted({url for _, url in BY_DAYS.values()}):
         p.artifact(raw.cached(SOURCE, url), STATEMENTS_ID)
+    p.add(
+        "source",
+        id=DASHBOARD_ID,
+        kind="official_body",
+        publisher="Suruhanjaya Pilihan Raya Malaysia",
+        title="Dashboard Keputusan SPR: candidates, results, and registered voters by constituency",
+        url="https://dashboard.spr.gov.my/",
+        license="No license stated; published on the Election Commission's results dashboard",
+        attribution="Suruhanjaya Pilihan Raya Malaysia (SPR)",
+    )
     p.add("body", id=DEWAN_RAKYAT, polity_id=MALAYSIA, kind="lower_house")
     p.name(DEWAN_RAKYAT, "House of Representatives", "en", "english")
     p.name(DEWAN_RAKYAT, "Dewan Rakyat", "ms", "native", False)
@@ -756,8 +853,15 @@ def election(event: Event, checked: Audit) -> Package:
         depends=[f"{SOURCE}/geo", f"{SOURCE}/registry"],
     )
     p.external.add(MALAYSIA)
-    for url in [data_url(slug) for slug in FILES.values()]:
-        p.uses(raw.cached(SOURCE, url))
+    feeds = [FEEDS[name] for name in event.native if name in FEEDS]
+    if feeds:
+        p.artifact(raw.cached(SOURCE, f"{DASHBOARD}/pilihanraya"), DASHBOARD_ID)
+        for code in feeds:
+            for name in ("dppr", *FEED_NAMES):
+                p.artifact(raw.cached(SOURCE, feed_url(code, name)), DASHBOARD_ID)
+    else:
+        for url in [data_url(slug) for slug in FILES.values()]:
+            p.uses(raw.cached(SOURCE, url))
     if event.id in ROLL_YEARS:
         p.uses(raw.cached(SOURCE, data_url(ROLL)))
     if event.statement is not None:
@@ -822,6 +926,16 @@ def election(event: Event, checked: Audit) -> Package:
         "returned ('undi tak kembali'), the turnout percentage, and the winner's majority; those are checked here "
         "and not stored. The Commission publishes no finer count in these files."
     )
+    if feeds:
+        method = (
+            "Counted per constituency and published by the Election Commission (SPR) on its results dashboard. Each "
+            "candidate's votes are as printed for the candidate, with the status the Commission gives the candidate "
+            "(won, lost, or lost deposit). Rejected ballots are the printed 'undi tolak', and registered voters are "
+            "the constituency's registered voters on the polling-district list, regular, early, and postal voters "
+            "together. The dashboard also prints ballots issued but not returned ('undi tak kembali'), the turnout "
+            "percentage, and the winner's majority; those are checked here and not stored. The Commission publishes "
+            "no finer count on the dashboard."
+        )
     systems = {contest.id for contest in event.contests}
     assert len(systems) == len(event.contests)
     seen: set[str] = set()
