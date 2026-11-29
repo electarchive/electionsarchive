@@ -1,5 +1,8 @@
 """Serbia's parliamentary and presidential elections of 3 April 2022, national results from the Commission's reports.
 
+The scheduled presidential election of 27 December 2026 is built here too, from the Commission's notice of its session
+and the Government's notice of the call, with no candidates or results until the Commission publishes them.
+
 For these two elections the Republic Electoral Commission published the minutes of every polling board (form RG-2) as
 scanned PDFs only, and no table of results by polling station or by municipality. What it printed as text are the two
 reports of overall results, adopted at its 70th session (president, 9 May 2022) and its 79th (National Assembly,
@@ -58,6 +61,12 @@ CANDIDATES = [
     ("БОШКО ОБРАДОВИЋ", "Коалиција: Српски покрет ДВЕРИ - ПОКС - Патриотски блок за обнову Краљевине Србије"),
 ]
 WINNER = 6
+UPCOMING = "2026-12-27-president"
+UPCOMING_DAY = date(2026, 12, 27)
+UPCOMING_URLS = [
+    f"{rik.BASE}/vest/824768/84-sednica-republicke-izborne-komisije.php",
+    "https://www.srbija.gov.rs/vest/1012374",
+]
 
 
 @dataclass
@@ -74,7 +83,7 @@ def key(kind: str, *parts: object) -> str:
 
 
 def fetch() -> None:
-    for url in URLS.values():
+    for url in [*URLS.values(), *UPCOMING_URLS]:
         raw.fetch(rik.SOURCE, url, suffix=".html")
 
 
@@ -152,12 +161,13 @@ def report(slug: str) -> Report:
 
 
 def packages() -> list[str]:
-    return [f"{rik.SOURCE}/{PARLIAMENT}", f"{rik.SOURCE}/{PRESIDENT}"]
+    return [f"{rik.SOURCE}/{PARLIAMENT}", f"{rik.SOURCE}/{PRESIDENT}", f"{rik.SOURCE}/{UPCOMING}"]
 
 
 def parse() -> None:
     for slug in (PARLIAMENT, PRESIDENT):
         build(slug).write()
+    scheduled().write()
 
 
 def build(slug: str) -> Package:
@@ -290,4 +300,49 @@ def build(slug: str) -> Package:
             schema_overrides={"option_id": pl.String},
         ),
     )
+    return p
+
+
+def scheduled() -> Package:
+    p = Package(
+        f"{rik.SOURCE}/{UPCOMING}",
+        rik.SOURCE,
+        "The Serbian presidential election of 27 December 2026, scheduled by the President of the National Assembly "
+        "on 26 November 2026, from the Republic Electoral Commission",
+        depends=[f"{rik.SOURCE}/geo", f"{rik.SOURCE}/registry"],
+    )
+    p.external |= {rik.SERBIA, COUNTRY}
+    for url in UPCOMING_URLS:
+        p.artifact(raw.cached(rik.SOURCE, url), rik.SOURCE_ID)
+    election = key("election", UPCOMING)
+    path = f"rs/{UPCOMING_DAY}-presidential"
+    title = "2026 Serbian presidential election"
+    p.add(
+        "election",
+        id=election,
+        polity_id=rik.SERBIA,
+        kind="general",
+        date_from=UPCOMING_DAY,
+        date_to=UPCOMING_DAY,
+        status="scheduled",
+    )
+    p.name(election, title, "en", "official")
+    p.name(election, "Избори за председника Републике Србије 2026.", "sr", "native", False)
+    p.add("slug", path=path, entity_id=election, is_current=True)
+    contest = key("contest", UPCOMING)
+    p.add(
+        "contest",
+        id=contest,
+        election_id=election,
+        kind="office",
+        office_id=rik.PRESIDENCY,
+        body_id=None,
+        magnitude=1,
+        round_number=1,
+        previous_round_id=None,
+        electoral_system_id=rik.SYSTEM_OF["president"],
+        default_result_kind="counted",
+    )
+    p.name(contest, title, "en", "official")
+    p.add("slug", path=f"{path}/president", entity_id=contest, is_current=True)
     return p
