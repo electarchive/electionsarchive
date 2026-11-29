@@ -2,7 +2,7 @@ import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -367,17 +367,44 @@ TITLE = "Elecciones Generales 2026: difusión de resultados provisionales"
 SITE = "https://resultados.29neleccionesgenerales.es/"
 
 
-def seats_of(folder: Path) -> dict[str, dict[str, int]]:
-    index = json.loads((folder / "index.json").read_text())
+def scope_urls(fetched: dict[str, bytes]) -> list[str]:
+    urls = [scope_url(NATION, chamber, 30) for chamber in CHAMBERS]
+    for row in json.loads(fetched.get(urls[1], b"{}")).get("mapa") or []:
+        if row.get("codigo") in ISLANDS and isinstance(row.get("id"), dict):
+            urls.append(scope_url(row["id"]["scopeId"], "senado", 70))
+    return urls
+
+
+def fetch() -> None:
+    import tomllib
+
+    from ea import raw
+    from ea.live import FEEDS
+
+    feed = next(f for f in tomllib.loads(FEEDS.read_text())["feed"] if f["id"] == FEED)
+    http = client(feed["params"].get("proxy"))
+    fetched: dict[str, bytes] = {}
+    for _ in range(2):
+        for url in scope_urls(fetched):
+            if url not in fetched:
+                fetched[url] = get(http, url)
+                raw.store(
+                    SOURCE,
+                    url,
+                    fetched[url],
+                    suffix=".json",
+                    retrieved_at=datetime.now(UTC),
+                    media_type="application/json",
+                )
+    if len(fetched) != 2 + len(ISLANDS):
+        raise ValueError(f"fetched {len(fetched)} scope files, not {2 + len(ISLANDS)}")
+
+
+def seats_of(files: dict[str, Path]) -> dict[str, dict[str, int]]:
     seats: dict[str, dict[str, int]] = {chamber: {} for chamber in CHAMBERS}
-    for url, name in index.items():
-        if "/scope/data/getScopeData/" not in url:
-            continue
-        chamber = next((c for c, (a, b) in CHAMBERS.items() if f"/{a}/{b}/" in url), None)
-        level = url.rsplit("/", 1)[-1]
-        if chamber is None or level not in {"30", "70"}:
-            continue
-        for row in json.loads((folder / name).read_text()).get("mapa") or []:
+    for url, path in files.items():
+        chamber = next(c for c, (a, b) in CHAMBERS.items() if f"/{a}/{b}/" in url)
+        for row in json.loads(path.read_text()).get("mapa") or []:
             count = row.get("escrutinio") or {}
             if isinstance(row.get("codigo"), str) and isinstance(count.get("cargos"), int):
                 seats[chamber][row["codigo"]] = count["cargos"]
@@ -387,17 +414,18 @@ def seats_of(folder: Path) -> dict[str, dict[str, int]]:
 def build() -> Path:
     """Write the package es.interior_live/all: the 2026 general election with its Congreso and Senado contests, one per
     constituency. Each contest takes its district, electoral system, body, and name from the 2023 contest for the same
-    constituency, and its seats from the scope files of Interior's results site in the latest stored frame."""
+    constituency, and its seats from the scope files of Interior's results site that `ea fetch es.interior_live`
+    stored in the raw cache."""
+    from ea import raw
     from ea.package import Draft
     from ea.store import connect
 
+    stored: dict[str, raw.Artifact] = {}
+    for _ in range(2):
+        for url in scope_urls({url: artifact.path.read_bytes() for url, artifact in stored.items()}):
+            stored.setdefault(url, raw.cached(SOURCE, url))
+    seats = seats_of({url: artifact.path for url, artifact in stored.items()})
     with connect() as conn:
-        found = conn.execute(
-            "select path from live.fetch where feed_id = %s and status = 'frame' order by id desc limit 1", [FEED]
-        ).fetchone()
-        if found is None:
-            raise LookupError(f"{FEED} has no stored frame")
-        seats = seats_of(Path(found[0]))
         before = conn.execute(
             """select c.kind, c.body_id, c.district_area_id, a.scheme_code, ac.code, c.magnitude, c.electoral_system_id,
                       c.default_result_kind, s.path, n.text
@@ -433,6 +461,8 @@ def build() -> Path:
             license="Reuse under Ley 37/2007 with the source cited",
             attribution="Origen de los datos: Ministerio del Interior.",
         )
+        for artifact in stored.values():
+            cs.artifact(artifact, source)
         election = cs.key("es.election", f"{DAY}:general")
         cs.add("election", id=election, polity_id=spain, kind="general", date_from=DAY, date_to=DAY, status="held")
         cs.add(
