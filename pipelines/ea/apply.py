@@ -686,7 +686,8 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
             sql.SQL(
                 """select exists (
                      select from {0} s join entity a on a.id = s.entity_id join entity b on b.id = s.into_id
-                     where a.type <> b.type or s.into_id in (select entity_id from {0} union select entity_id from entity_merge)
+                     where a.type <> b.type or s.into_id in (select entity_id from {0})
+                       or s.into_id in (select entity_id from entity_merge)
                    )"""
             ).format(staged)
         ).fetchone() != (False,):
