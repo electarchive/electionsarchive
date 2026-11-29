@@ -18,7 +18,11 @@ PORTAL = "https://opendata.spr.gov.my"
 CATALOG = f"{PORTAL}/data/_index.json"
 FILES = {"pru": "keputusan-pru", "dun": "keputusan-pru-dun", "prk": "keputusan-prk"}
 DASHBOARD = "https://dashboard.spr.gov.my/api/v1"
-FEEDS = {"PILIHAN RAYA UMUM DEWAN UNDANGAN NEGERI MELAKA KE-16": "2026-03"}
+FEEDS = {
+    "PILIHAN RAYA UMUM DEWAN UNDANGAN NEGERI MELAKA KE-16": "2026-03",
+    "PILIHAN RAYA UMUM (PRU) DEWAN UNDANGAN NEGERI (DUN) SARAWAK KE-13": "2026-04",
+}
+ORDERED_FEEDS = {"2026-04"}
 FEED_NAMES = ("calondun", "keputusan")
 ROLL = "daftar-pemilih-induk-2012-2025"
 CENTRES = "dppr-pru-prn-prk-2008-keatas"
@@ -88,6 +92,7 @@ STATE_DAYS = {
     "PILIHAN RAYA UMUM DEWAN NEGERI JOHOR KE-16": date(2026, 7, 11),
     "PILIHAN RAYA UMUM DEWAN NEGERI, NEGERI SEMBILAN KE-16": date(2026, 8, 1),
     "PILIHAN RAYA UMUM DEWAN UNDANGAN NEGERI MELAKA KE-16": date(2026, 11, 14),
+    "PILIHAN RAYA UMUM (PRU) DEWAN UNDANGAN NEGERI (DUN) SARAWAK KE-13": date(2026, 12, 12),
 }
 # Polling days of by-elections, keyed by the contest's seat code and year, each with the Commission's media statement
 # that gives it: the statement on the eve of polling, or the one that fixed the election's dates. For 2019 through
@@ -382,8 +387,11 @@ def dashboard_rows(event: str, code: str) -> list[Row]:
     }
     year = int(held["TarikhPengundian"][:4])
     out: list[Row] = []
-    for c in feed(code, "calondun")["data"]:
-        result = results[c["KodDun"]]
+    candidates = feed(code, "calondun")["data"]
+    if code in ORDERED_FEEDS:
+        candidates = sorted(candidates, key=lambda c: (c["KodDun"], int(c["NoCalon"])))
+    for c in candidates:
+        result = results.get(c["KodDun"], {})
         abbreviation = ALIASES.get(clean(c["NamaSingkatanParti"]), clean(c["NamaSingkatanParti"]))
         out.append(
             Row(
@@ -399,11 +407,11 @@ def dashboard_rows(event: str, code: str) -> list[Row]:
                 abbreviation,
                 number(c["BilUndi"]),
                 clean(c["StatusCalon"]),
-                result["Majoriti"],
-                result["UndiTakKembali"],
-                result["UndiTolak"],
-                decimal(result["PeratusUndi"]),
-                electorate[c["KodDun"]],
+                result.get("Majoriti"),
+                result.get("UndiTakKembali"),
+                result.get("UndiTolak"),
+                decimal(result.get("PeratusUndi")),
+                electorate.get(c["KodDun"]),
             )
         )
     return out
@@ -867,6 +875,7 @@ def election(event: Event, checked: Audit) -> Package:
     if event.statement is not None:
         p.uses(raw.cached(SOURCE, event.statement))
     id = key("election", event.anchor)
+    scheduled = any(not row.status and row.votes is None for contest in event.contests for row in contest.rows)
     if event.day is not None:
         first = last = event.day
         precision = "day"
@@ -888,7 +897,7 @@ def election(event: Event, checked: Audit) -> Package:
         date_to=last,
         date_precision=precision,
         original_text=" / ".join(event.native),
-        status="held",
+        status="scheduled" if scheduled else "held",
     )
     if event.first is not None:
         # The year-dated address comes first, so it stops being current before the new one becomes current.
@@ -967,47 +976,51 @@ def election(event: Event, checked: Audit) -> Package:
             p.add("slug", path=old, entity_id=contest_id, is_current=False)
         p.add("slug", path=slug, entity_id=contest_id, is_current=True)
         result_set = key("result_set", contest_id)
-        p.add(
-            "result_set",
-            id=result_set,
-            election_id=id,
-            contest_id=contest_id,
-            stage="official",
-            kind="tacit" if contest.tacit else "counted",
-            source_id=SOURCE_ID,
-            status="active",
-            is_default=True,
-            completeness=None if contest.tacit else 1.0,
-        )
-        p.add("note", id=p.id("note", result_set), entity_id=result_set, kind="methodology", body_md=method, lang="en")
-        fixes = [
-            f"The file gives {row.ballot} the status {row.corrected} here, copied from the same person's other "
-            f"contest of the day. The printed votes make this candidate "
-            f"{'the winner' if row.status in WINNERS else 'a loser'}, so the status is set to {row.status}."
-            for row in contest.rows
-            if row.corrected is not None
-        ]
-        for index, caveat in enumerate([*fixes, *checked.caveats.get(contest.id, [])]):
+        pending = scheduled and not contest.tacit
+        if not pending:
             p.add(
-                "note",
-                id=p.id("note", result_set, "caveat", index),
-                entity_id=result_set,
-                kind="caveat",
-                body_md=caveat,
-                lang="en",
+                "result_set",
+                id=result_set,
+                election_id=id,
+                contest_id=contest_id,
+                stage="official",
+                kind="tacit" if contest.tacit else "counted",
+                source_id=SOURCE_ID,
+                status="active",
+                is_default=True,
+                completeness=None if contest.tacit else 1.0,
             )
-        unit = key("unit", event.anchor, contest.state, seat[0])
-        if not contest.tacit:
             p.add(
-                "reporting_unit",
-                id=unit,
-                polity_id=MALAYSIA,
-                scheme_code="my.keputusan",
-                code=f"{event.anchor}:{changeset.slug(contest.state)}:{seat[0]}",
-                area_relation="equals",
-                area_id=seat_area(contest),
-                kind="standard",
+                "note", id=p.id("note", result_set), entity_id=result_set, kind="methodology", body_md=method, lang="en"
             )
+            fixes = [
+                f"The file gives {row.ballot} the status {row.corrected} here, copied from the same person's other "
+                f"contest of the day. The printed votes make this candidate "
+                f"{'the winner' if row.status in WINNERS else 'a loser'}, so the status is set to {row.status}."
+                for row in contest.rows
+                if row.corrected is not None
+            ]
+            for index, caveat in enumerate([*fixes, *checked.caveats.get(contest.id, [])]):
+                p.add(
+                    "note",
+                    id=p.id("note", result_set, "caveat", index),
+                    entity_id=result_set,
+                    kind="caveat",
+                    body_md=caveat,
+                    lang="en",
+                )
+            unit = key("unit", event.anchor, contest.state, seat[0])
+            if not contest.tacit:
+                p.add(
+                    "reporting_unit",
+                    id=unit,
+                    polity_id=MALAYSIA,
+                    scheme_code="my.keputusan",
+                    code=f"{event.anchor}:{changeset.slug(contest.state)}:{seat[0]}",
+                    area_relation="equals",
+                    area_id=seat_area(contest),
+                    kind="standard",
+                )
         for index, row in enumerate(contest.rows, start=1):
             option = key("option", contest_id, index)
             person = key("person", contest_id, index)
@@ -1036,11 +1049,13 @@ def election(event: Event, checked: Audit) -> Package:
                 member_of_party_id=party_id,
                 is_independent=party_id is None,
             )
-            if row.status in WINNERS:
+            if pending:
+                pass
+            elif row.status in WINNERS:
                 p.add("outcome", result_set_id=result_set, option_id=option, kind="elected")
             elif row.status in LOSERS:
                 p.add("outcome", result_set_id=result_set, option_id=option, kind="lost")
-            if not contest.tacit and row.votes is not None:
+            if not (contest.tacit or pending) and row.votes is not None:
                 p.add(
                     "result_value",
                     result_set_id=result_set,
@@ -1052,7 +1067,7 @@ def election(event: Event, checked: Audit) -> Package:
                     flags=0,
                     value=row.votes,
                 )
-        if not contest.tacit:
+        if not (contest.tacit or pending):
             printed, from_roll = electorate(event, contest)
             if from_roll is not None:
                 p.add(
