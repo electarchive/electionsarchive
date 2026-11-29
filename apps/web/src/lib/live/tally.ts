@@ -35,6 +35,7 @@ export type Tally = {
   counted_share: number | null;
   electorate: number | null;
   electorate_counted: number | null;
+  magnitude?: number | null;
   votes: number | null;
   valid: number | null;
   blank: number | null;
@@ -385,7 +386,10 @@ function constituenciesOf(doc: Doc, chamber: BoardChamber) {
     );
     const fixed =
       system.magnitudes?.[id] ?? (isLists ? undefined : system.magnitude);
-    const seats = fixed ?? stated;
+    const declared = tallies.every((tally) => tally.magnitude != null)
+      ? sum(tallies.map((tally) => tally.magnitude ?? 0))
+      : null;
+    const seats = fixed ?? declared ?? stated;
     const entries = isLists
       ? tallies.flatMap((tally) =>
           tally.options.map((option) => ({
@@ -404,7 +408,7 @@ function constituenciesOf(doc: Doc, chamber: BoardChamber) {
       },
       tallies,
       name: names.get(id) ?? id,
-      isMagnitudeOfficial: fixed != null || stated > 0,
+      isMagnitudeOfficial: fixed != null || declared != null || stated > 0,
     });
   }
   return result.sort((a, b) => a.district.id.localeCompare(b.district.id));
