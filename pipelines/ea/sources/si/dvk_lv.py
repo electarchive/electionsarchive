@@ -1,5 +1,5 @@
-"""Slovenian local elections of 2006-2022: municipal councils and mayors, from the State Election Commission's
-archived result sites (https://www.dvk-rs.si/arhivi/lv<year>/ and /arhivi/volitve2022/lv2022/).
+"""Slovenian local elections of 1998-2026: municipal councils and mayors, from the State Election Commission's
+result sites (https://www.dvk-rs.si/arhivi/lv<year>/, /arhivi/volitve2022/lv2022/, and https://volitve.dvk-rs.si/lv2026/).
 """
 
 import difflib
@@ -19,7 +19,7 @@ import shapely.geometry
 
 from ea import changeset, package, raw
 from ea.package import Package
-from ea.sources.si.dvk import ARCHIVE, SLOVENIA, SOURCE, key
+from ea.sources.si.dvk import ARCHIVE, SLOVENIA, SOURCE, VOLITVE, key
 
 HTML_YEARS = {
     2006: f"{ARCHIVE}/lv2006",
@@ -28,6 +28,8 @@ HTML_YEARS = {
     2018: f"{ARCHIVE}/lv2018",
 }
 LV2022 = f"{ARCHIVE}/volitve2022/lv2022/data"
+LV2026 = f"{VOLITVE}/lv2026/data"
+BASES = {2022: LV2022, 2026: LV2026}
 
 
 def _text(url: str, encoding: str = "cp1250") -> str:
@@ -42,20 +44,23 @@ def pages(year: int) -> list[str]:
     return [f"{HTML_YEARS[year]}/rezultati/{name}" for name in dict.fromkeys(found) if not name.endswith("_ckvs.html")]
 
 
-def codes_2022() -> list[int]:
-    data = json.loads(raw.cached(SOURCE, f"{LV2022}/prvikrog/data.json").path.read_bytes())
+def codes(year: int) -> list[int]:
+    data = json.loads(raw.cached(SOURCE, f"{BASES[year]}/prvikrog/data.json").path.read_bytes())
     return sorted(int(row["st"]) for row in data["slovenija"]["obcine"])
 
 
-def runoffs_2022() -> list[int]:
-    data = json.loads(raw.cached(SOURCE, f"{LV2022}/data.json").path.read_bytes())
+def runoffs(year: int) -> list[int]:
+    data = json.loads(raw.cached(SOURCE, f"{BASES[year]}/data.json").path.read_bytes())
     return sorted(int(code) for code in data["nastavitve"]["drugi_krog_obcine"])
 
 
-def json_urls() -> list[str]:
-    urls = [f"{LV2022}/prvikrog/data.json", f"{LV2022}/data.json"]
-    urls += [f"{LV2022}/prvikrog/obcine-data/data_{code:03d}.json" for code in codes_2022()]
-    return urls + [f"{LV2022}/obcine-data/data_{code:03d}.json" for code in runoffs_2022()]
+def json_urls(year: int) -> list[str]:
+    base = BASES[year]
+    urls = [f"{base}/prvikrog/data.json", f"{base}/data.json"]
+    urls += [f"{base}/prvikrog/obcine-data/data_{code:03d}.json" for code in codes(year)]
+    if year == 2022:
+        urls += [f"{base}/obcine-data/data_{code:03d}.json" for code in runoffs(year)]
+    return urls
 
 
 def fetch() -> None:
@@ -68,11 +73,10 @@ def fetch() -> None:
             raw.fetch(SOURCE, url, suffix=".html")
     raw.fetch(SOURCE, RUNOFF_1998, suffix=".html")
     raw.fetch(SOURCE, INDEX_1998, suffix=".html")
-    for name in ("prvikrog/data.json", "data.json"):
-        raw.fetch(SOURCE, f"{LV2022}/{name}", suffix=".json")
-    urls = [f"{LV2022}/prvikrog/obcine-data/data_{code:03d}.json" for code in codes_2022()]
-    urls += [f"{LV2022}/obcine-data/data_{code:03d}.json" for code in runoffs_2022()]
-    raw.fetch_many(SOURCE, urls, suffix=".json", workers=6)
+    for year, base in BASES.items():
+        for name in ("prvikrog/data.json", "data.json"):
+            raw.fetch(SOURCE, f"{base}/{name}", suffix=".json")
+        raw.fetch_many(SOURCE, json_urls(year)[2:], suffix=".json", workers=6)
     raw.fetch(SOURCE, GEOBOUNDARIES, suffix=".geojson")
 
 
@@ -85,7 +89,7 @@ class Candidate:
     proposer: str
     votes: int
     status: str | None  # elected, advanced, lot, or None
-    code: str | None = None  # the commission's party code (2022)
+    code: str | None = None  # the commission's party code (2022 and later)
 
 
 @dataclass
@@ -137,6 +141,7 @@ ROUNDS = {
     2014: (date(2014, 10, 5), date(2014, 10, 19)),
     2018: (date(2018, 11, 18), date(2018, 12, 2)),
     2022: (date(2022, 11, 20), date(2022, 12, 4)),
+    2026: (date(2026, 11, 15), date(2026, 11, 29)),
 }
 COMMUNITY = {
     "italijanska": "italian",
@@ -208,7 +213,7 @@ def lexicon() -> dict[str, Counter[str]]:
         for year in (2006, 2010, 2014)
         for url in pages(year)
     ]
-    texts += [raw.cached(SOURCE, url).path.read_text(encoding="utf-8") for url in json_urls()]
+    texts += [raw.cached(SOURCE, url).path.read_text(encoding="utf-8") for url in json_urls(2022)]
     texts += [
         raw.cached(SOURCE, url).path.read_bytes().decode("utf-8", errors="replace").replace("\ufffd", " ")
         for url in pages(2018)
@@ -341,18 +346,19 @@ def _turnout(data: dict[str, Any]) -> Turnout:
     )
 
 
-def parse_2022() -> list[Municipality]:
+def parse_json(year: int) -> list[Municipality]:
+    base = BASES[year]
     names = {
         int(row["st"]): " ".join(row["naz"].split())
-        for row in _load(f"{LV2022}/prvikrog/data.json")["slovenija"]["obcine"]
+        for row in _load(f"{base}/prvikrog/data.json")["slovenija"]["obcine"]
     }
-    runoffs = set(runoffs_2022())
+    second_round = set(runoffs(year))
     towns: list[Municipality] = []
-    for code in codes_2022():
-        url = f"{LV2022}/prvikrog/obcine-data/data_{code:03d}.json"
+    for code in codes(year):
+        url = f"{base}/prvikrog/obcine-data/data_{code:03d}.json"
         data = _load(url)
-        town = Municipality(2022, code, names[code], url)
-        town.days[1] = ROUNDS[2022][0]
+        town = Municipality(year, code, names[code], url)
+        town.days[1] = ROUNDS[year][0]
         town.turnout[1] = _turnout(data)
         town.sections.append(Section("mayor", 1, candidates=_candidates(data["zup"]["kand_rez"])))
         council = data["os"]
@@ -373,15 +379,27 @@ def parse_2022() -> list[Municipality]:
                 section = Section(kind, unit=int(unit["st"]) if unit["st"] else 1)
                 section.candidates = _candidates(unit["kand_rez"])
                 town.sections.append(section)
-        if code in runoffs:
-            second = f"{LV2022}/obcine-data/data_{code:03d}.json"
-            data = _load(second)
+        if code in second_round:
+            if year == 2022:
+                second = f"{base}/obcine-data/data_{code:03d}.json"
+                data = _load(second)
+                candidates = data["zup"]["kand_rez"]
+            else:
+                second = f"{base}/data.json"
+                data = next(row for row in _load(second)["slovenija"]["obcine"] if int(row["st"]) == code)
+                candidates = data["kand_rez"]
+                town.counted[2] = float(data["prestetih_glasov"])
             town.runoff_url = second
-            town.days[2] = ROUNDS[2022][1]
+            town.days[2] = ROUNDS[year][1]
             town.turnout[2] = _turnout(data)
-            town.sections.append(Section("mayor", 2, candidates=_candidates(data["zup"]["kand_rez"])))
+            town.sections.append(Section("mayor", 2, candidates=_candidates(candidates)))
         towns.append(town)
     return towns
+
+
+def final(year: int, round_number: int) -> bool:
+    path = "prvikrog/data.json" if round_number == 1 else "data.json"
+    return bool(_load(f"{BASES[year]}/{path}")["nastavitve"].get("is_final", True))
 
 
 @cache
@@ -393,8 +411,8 @@ def municipalities() -> dict[str, int]:
 
 @cache
 def towns(year: int) -> list[Municipality]:
-    if year == 2022:
-        return parse_2022()
+    if year in BASES:
+        return parse_json(year)
     if year in EARLY:
         return parse_early(year)
     found: list[Municipality] = []
@@ -414,7 +432,8 @@ def towns(year: int) -> list[Municipality]:
 
 GEO_KEY = f"{SOURCE}/lv-geo"
 REGISTRY_KEY = f"{SOURCE}/lv-registry"
-YEARS = (1998, 2002, 2006, 2010, 2014, 2018, 2022)
+YEARS = (1998, 2002, 2006, 2010, 2014, 2018, 2022, 2026)
+LATE_YEARS = (2026,)
 EARLY = {
     1998: [f"{ARCHIVE}/lv1998/rez_z{part}.html" for part in range(1, 5)],
     2002: [f"{ARCHIVE}/volitve2002/V3_ZUPRez.html"],
@@ -634,11 +653,11 @@ def independent(proposer: str) -> bool:
 
 
 @cache
-def national_codes() -> dict[str, str]:
-    """The 2022 party codes the commission prints, with each party's national name."""
+def national_codes(year: int) -> dict[str, str]:
+    """The party codes the commission prints in a year's data, with each party's national name."""
     found: dict[str, str] = {}
     for path in ("prvikrog/data.json", "data.json"):
-        rez = _load(f"{LV2022}/{path}")["slovenija"]["rez"]
+        rez = _load(f"{BASES[year]}/{path}")["slovenija"]["rez"]
         for listing in ("rez_zup", "rez_os", "rez_os_vec"):
             for row in rez.get(listing, []):
                 found.setdefault(str(row["st"]), " ".join(str(row["naz"]).split()))
@@ -666,12 +685,14 @@ def _proposers(year: int) -> list[tuple[int, str, str | None]]:
 
 
 @cache
-def national() -> set[str]:
+def national(late: bool = False) -> set[str]:
     """The names of the parties that stood across the country: a party's name (one with a word such as stranka or
     gibanje) printed in three or more municipalities in one year, any name printed in ten or more, and each party
-    the commission codes in 2022."""
-    found = {_label(name)[0].upper() for name in national_codes().values()}
-    for year in YEARS:
+    the commission codes in the JSON years. The years from 2026 on are counted only for their own proposers, so
+    that a new election never changes how an earlier one's proposers are grouped."""
+    years = [year for year in YEARS if late or year not in LATE_YEARS]
+    found = {_label(name)[0].upper() for year in BASES if year in years for name in national_codes(year).values()}
+    for year in years:
         seen: dict[str, set[int]] = {}
         for town_code, name, _ in _proposers(year):
             seen.setdefault(_label(name)[0].upper(), set()).add(town_code)
@@ -683,21 +704,18 @@ def national() -> set[str]:
     return found
 
 
-def canonical(label: str) -> str | None:
+def canonical(label: str, late: bool = False) -> str | None:
     """The national party a proposer is a branch of: its name begins with the party's name, followed only by the
     branch's own words (a committee, a conference, the party's abbreviation), and names no other party."""
     upper = label.upper()
-    if upper in national():
+    names = national(late)
+    if upper in names:
         return upper
     best = None
-    for name in national():
+    for name in names:
         if upper.startswith(name) and upper[len(name) : len(name) + 1] in (",", " ", "-"):
             rest = upper[len(name) :]
-            if (
-                " IN " in f"{rest} "
-                or "KOALICIJ" in rest
-                or any(other in rest for other in national() if len(other) > 6)
-            ):
+            if " IN " in f"{rest} " or "KOALICIJ" in rest or any(other in rest for other in names if len(other) > 6):
                 continue
             if best is None or len(name) > len(best):
                 best = name
@@ -712,11 +730,12 @@ def parties(year: int) -> dict[tuple[int, str], Party]:
     found: dict[tuple[int, str], Party] = {}
     for town_code, name, code in _proposers(year):
         label, short = _label(name)
-        party = canonical(_label(national_codes().get(code, label))[0] if code else label)
+        coded = national_codes(year) if year in BASES else {}
+        party = canonical(_label(coded.get(code, label))[0] if code else label, year in LATE_YEARS)
         if party is not None:
             found[(town_code, name)] = Party(key("party", party), party, short, "party")
         else:
-            group = independent(name) or year == 2022
+            group = independent(name) or year in BASES
             found[(town_code, name)] = Party(
                 key("party", town_code, label.upper()), name, short, "independent_group" if group else "party"
             )
@@ -728,7 +747,7 @@ def registry() -> Package:
         REGISTRY_KEY,
         SOURCE,
         "The State Election Commission's local-election archive as a source, the council and the mayor of each "
-        "municipality, the local electoral systems, and the proposers of lists and candidates of 2006-2022",
+        "municipality, the local electoral systems, and the proposers of lists and candidates of 2006-2026",
         depends=[GEO_KEY],
     )
     p.external.add(SLOVENIA)
@@ -818,11 +837,16 @@ METHOD_HTML = (
     "voters), the ballots cast for the mayor, and the invalid ones; valid votes are not printed. The councils' pages "
     "print votes only."
 )
-METHOD_2022 = (
-    "Published by the State Election Commission (Državna volilna komisija) in the final data of its 2022 "
+METHOD_JSON = (
+    "Published by the State Election Commission (Državna volilna komisija) in the {state} data of its {year} "
     "local-election site, compiled from what the municipal election commissions reported. For the mayor each "
     "municipality's registered voters, voters, ballots cast, valid votes, and invalid ballots are stored; the "
     "councils' figures are votes only."
+)
+METHOD_PRELIMINARY = (
+    " The commission had not declared the second round final when this was published: each municipality's "
+    "votes are the count so far, the result set's completeness is the share of the municipality's votes counted, "
+    "and no winner is recorded."
 )
 METHOD_2018 = (
     " The 2018 site printed some letters with diacritics (Č, Š, Ž, and others) as a replacement character. Each "
@@ -848,6 +872,8 @@ METHOD_KIND = {
 def election(year: int, round_number: int) -> Package:
     day = ROUNDS[year][round_number - 1]
     first = election_key(year, 1)
+    finished = year in BASES and final(year, round_number)
+    counting = year in BASES and not finished
     p = Package(
         election_key(year, round_number),
         SOURCE,
@@ -976,15 +1002,22 @@ def election(year: int, round_number: int) -> Package:
                 id=result_set,
                 election_id=election_id,
                 contest_id=contest,
-                stage="official" if year == 2022 else "preliminary",
+                stage="official" if finished else "preliminary",
                 kind="counted",
                 source_id=LV_SOURCE,
                 status="active",
                 is_default=True,
                 completeness=town.counted.get(section.round, 1.0),
             )
-            method = METHOD_2022 if year == 2022 else METHOD_EARLY[year] if year in EARLY else METHOD_HTML
+            method = (
+                METHOD_JSON.format(state="final" if finished else "preliminary", year=year)
+                if year in BASES
+                else METHOD_EARLY[year]
+                if year in EARLY
+                else METHOD_HTML
+            )
             method += METHOD_KIND[style]
+            method += METHOD_PRELIMINARY if counting else ""
             method += METHOD_2018 if year == 2018 else ""
             p.add(
                 "note", id=key("note", result_set), entity_id=result_set, kind="methodology", body_md=method, lang="en"
@@ -993,7 +1026,7 @@ def election(year: int, round_number: int) -> Package:
                 turnout = town.turnout.get(section.round)
                 if turnout is not None:
                     voters = turnout.voters
-                    if year != 2022 and voters is not None:
+                    if year not in BASES and voters is not None:
                         voters += turnout.certificates or 0
                     for measure, value in (
                         (2, turnout.registered),
@@ -1017,7 +1050,7 @@ def election(year: int, round_number: int) -> Package:
                         ballot_label=row.name,
                     )
                     facts.append((result_set, unit, option, 1, row.votes))
-                    if row.seats:
+                    if row.seats and not counting:
                         p.add("outcome", result_set_id=result_set, option_id=option, kind="won", seats=row.seats)
                 continue
             decided = any(c.status in ("elected", "advanced") for c in section.candidates)
@@ -1052,7 +1085,7 @@ def election(year: int, round_number: int) -> Package:
                     is_independent=group,
                 )
                 facts.append((result_set, unit, option, 1, candidate.votes))
-                if not decided or candidate.status == "lot":
+                if counting or not decided or candidate.status == "lot":
                     continue
                 if candidate.status in ("elected", "advanced"):
                     outcome = candidate.status
@@ -1138,7 +1171,11 @@ def _found(pattern: str, text: str) -> str:
 
 
 def summary_url(year: int) -> str:
-    return f"{HTML_YEARS[year]}/rezultati/zbirni_podatki.html" if year in HTML_YEARS else f"{LV2022}/prvikrog/data.json"
+    return (
+        f"{HTML_YEARS[year]}/rezultati/zbirni_podatki.html"
+        if year in HTML_YEARS
+        else f"{BASES[year]}/prvikrog/data.json"
+    )
 
 
 def totals(year: int) -> dict[str, object]:
@@ -1166,7 +1203,7 @@ def totals(year: int) -> dict[str, object]:
     if printed != [first, second]:
         raise ValueError(f"{year}: mayors elected and runoffs {[first, second]}, the commission prints {printed}")
     found: dict[str, object] = {"mayors_first_round": first, "runoffs": second, "matches_printed": True}
-    if year == 2022:
+    if year in BASES:
         votes: Counter[str] = Counter()
         seats: Counter[str] = Counter()
         for town in towns(year):
@@ -1176,7 +1213,7 @@ def totals(year: int) -> dict[str, object]:
                         votes[row.code] += row.votes
                         seats[row.code] += row.seats
         rez = _load(summary_url(year))["slovenija"]["rez"]["rez_os"]
-        coded = [row for row in rez if str(row["st"]) in national_codes() and row["st"] is not None]
+        coded = [row for row in rez if str(row["st"]) in national_codes(year) and row["st"] is not None]
         wrong = [
             f"{row['naz']}: votes {votes[str(row['st'])]:,} against {row['gl']:,}, seats {seats[str(row['st'])]} "
             f"against {row['man']}"
