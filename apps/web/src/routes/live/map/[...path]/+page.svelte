@@ -19,6 +19,10 @@
     m.livemap_description({ title: election.title }),
   );
   const canonical = $derived(`${page.url.origin}${page.url.pathname}`);
+  const image = $derived(
+    `${page.url.origin}/og/live/${election.slug}.png${election.newest == null ? "" : `?v=${encodeURIComponent(election.newest)}`}`,
+  );
+  const alt = $derived(m.night_og_nation_alt({ title: election.title }));
 
   const check = async () => {
     const { stamp } = data;
@@ -54,9 +58,24 @@
   <link rel="canonical" href={canonical} />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={m.wordmark()} />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:title" content={heading} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={image} />
+  <meta property="og:image:secure_url" content={image} />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="2400" />
+  <meta property="og:image:height" content="1260" />
+  <meta property="og:image:alt" content={alt} />
+  {#if election.newest != null}
+    <meta property="og:updated_time" content={election.newest} />
+  {/if}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={heading} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={image} />
+  <meta name="twitter:image:alt" content={alt} />
 </svelte:head>
 
 <Full

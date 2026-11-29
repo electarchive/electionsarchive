@@ -40,6 +40,8 @@
     `${page.url.origin}/og/live/${data.election.slug}.png${data.election.newest == null ? "" : `?v=${encodeURIComponent(data.election.newest)}`}`,
   );
 
+  const alt = $derived(m.night_og_nation_alt({ title: data.election.title }));
+
   $effect(() => feed.start());
 
   $effect(localize);
@@ -61,11 +63,12 @@
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="2400" />
   <meta property="og:image:height" content="1260" />
-  <meta property="og:image:alt" content={title} />
+  <meta property="og:image:alt" content={alt} />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={image} />
+  <meta name="twitter:image:alt" content={alt} />
 </svelte:head>
 
 <Board {desk} />
