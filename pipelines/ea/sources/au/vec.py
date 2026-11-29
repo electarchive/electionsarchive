@@ -223,9 +223,10 @@ def fetch() -> None:
         regions = region_slugs(year)
         raw.fetch_many(SOURCE, [region_url(year, slug) for slug in regions], suffix=".html")
         raw.fetch_many(SOURCE, [received_url(year, slug) for slug in regions], suffix=".xls")
-    from . import vec_by
+    from . import vec_2026, vec_by
 
     vec_by.fetch()
+    vec_2026.fetch()
 
 
 # Parsing --------------------------------------------------------------------------------------------------------
@@ -1181,24 +1182,26 @@ def days() -> list[date]:
 
 
 def packages() -> list[str]:
-    from . import vec_by
+    from . import vec_2026, vec_by
 
     return [
         f"{SOURCE}/geo",
         f"{SOURCE}/registry",
         *(f"{SOURCE}/{day}" for day in days()),
+        f"{SOURCE}/{vec_2026.DAY}",
         *vec_by.packages(),
     ]
 
 
 def parse() -> None:
-    from . import vec_by
+    from . import vec_2026, vec_by
 
     years = sorted(YEARS)
     geo(years, vec_by.districts(), vec_by.files()).write()
-    registry(years, vec_by.parties()).write()
+    registry(years, vec_2026.parties() | vec_by.parties()).write()
     for year in years:
         election(year).write()
+    vec_2026.election().write()
     for day in vec_by.days():
         vec_by.election(day).write()
 
