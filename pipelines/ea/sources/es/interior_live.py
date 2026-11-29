@@ -365,11 +365,14 @@ BEFORE = "es/2023-07-23-general"
 PUBLISHER = "Ministerio del Interior"
 TITLE = "Elecciones Generales 2026: difusión de resultados provisionales"
 SITE = "https://resultados.29neleccionesgenerales.es/"
+LABELS = f"{BASE}/nomenclator/getPartidosColorAgrup"
+CALL = "11-26"
+SPLIT = {"073": (("073", "0731", "Eivissa"), ("074", "0732", "Formentera"))}
 
 
 def scope_urls(fetched: dict[str, bytes]) -> list[str]:
-    urls = [scope_url(NATION, chamber, 30) for chamber in CHAMBERS]
-    for row in json.loads(fetched.get(urls[1], b"{}")).get("mapa") or []:
+    urls = [LABELS, *(scope_url(NATION, chamber, 30) for chamber in CHAMBERS)]
+    for row in json.loads(fetched.get(urls[2], b"{}")).get("mapa") or []:
         if row.get("codigo") in ISLANDS and isinstance(row.get("id"), dict):
             urls.append(scope_url(row["id"]["scopeId"], "senado", 70))
     return urls
@@ -396,38 +399,57 @@ def fetch() -> None:
                     retrieved_at=datetime.now(UTC),
                     media_type="application/json",
                 )
-    if len(fetched) != 2 + len(ISLANDS):
-        raise ValueError(f"fetched {len(fetched)} scope files, not {2 + len(ISLANDS)}")
+    if len(fetched) != 3 + len(ISLANDS):
+        raise ValueError(f"fetched {len(fetched)} files, not {3 + len(ISLANDS)}")
 
 
-def seats_of(files: dict[str, Path]) -> dict[str, dict[str, int]]:
-    seats: dict[str, dict[str, int]] = {chamber: {} for chamber in CHAMBERS}
+def scopes(files: dict[str, Path]) -> tuple[dict[str, int], dict[str, dict[str, dict[str, Any]]]]:
+    """Each chamber's national seats, and its constituencies by Interior's code: the provinces from the national file,
+    and the islands from the island files, which replace their province in the Senado."""
+    totals: dict[str, int] = {}
+    rows: dict[str, dict[str, dict[str, Any]]] = {chamber: {} for chamber in CHAMBERS}
     for url, path in files.items():
-        chamber = next(c for c, (a, b) in CHAMBERS.items() if f"/{a}/{b}/" in url)
-        for row in json.loads(path.read_text()).get("mapa") or []:
-            count = row.get("escrutinio") or {}
-            if isinstance(row.get("codigo"), str) and isinstance(count.get("cargos"), int):
-                seats[chamber][row["codigo"]] = count["cargos"]
-    return seats
+        chamber = next((c for c, (a, b) in CHAMBERS.items() if f"/{a}/{b}/" in url), None)
+        if chamber is None:
+            continue
+        page = json.loads(path.read_text())
+        if url.endswith("/30"):
+            totals[chamber] = page["scope"]["escrutinio"]["cargos"]
+        for row in page.get("mapa") or []:
+            rows[chamber][str(row["codigo"])] = row
+    for island in ISLANDS:
+        rows["senado"].pop(island)
+    return totals, rows
 
 
 def build() -> Path:
     """Write the package es.interior_live/all: the 2026 general election with its Congreso and Senado contests, one per
-    constituency. Each contest takes its district, electoral system, body, and name from the 2023 contest for the same
-    constituency, and its seats from the scope files of Interior's results site that `ea fetch es.interior_live`
-    stored in the raw cache."""
+    constituency, their lists and Senado candidates, and the parties behind them. Each contest takes its district,
+    electoral system, body, and name from the 2023 contest for the same constituency, and its seats and candidacies
+    from the files of Interior's results site that `ea fetch es.interior_live` stored in the raw cache. Formentera
+    elects a senator of its own in 2026, so the 2023 Eivissa-Formentera seat becomes one contest for each island."""
+    from uuid import UUID
+
     from ea import raw
+    from ea.changeset import slug
     from ea.package import Draft
+    from ea.sources.es.congreso import PARTIES, party_key
     from ea.store import connect
 
     stored: dict[str, raw.Artifact] = {}
     for _ in range(2):
         for url in scope_urls({url: artifact.path.read_bytes() for url, artifact in stored.items()}):
             stored.setdefault(url, raw.cached(SOURCE, url))
-    seats = seats_of({url: artifact.path for url, artifact in stored.items()})
+    totals, rows = scopes({url: artifact.path for url, artifact in stored.items()})
+    labels = {
+        chamber: next(e for e in json.loads(stored[LABELS].path.read_bytes())["elecciones"] if e["eleccion"] == number)[
+            "convocatoria"
+        ][CALL]["partidos"]
+        for chamber, (_, number) in CHAMBERS.items()
+    }
     with connect() as conn:
         before = conn.execute(
-            """select c.kind, c.body_id, c.district_area_id, a.scheme_code, ac.code, c.magnitude, c.electoral_system_id,
+            """select c.kind, c.body_id, c.district_area_id, ac.code, c.magnitude, c.electoral_system_id,
                       c.default_result_kind, s.path, n.text
                from slug p join contest c on c.election_id = p.entity_id
                join slug s on s.entity_id = c.id and s.is_current
@@ -444,11 +466,15 @@ def build() -> Path:
             pipeline=SOURCE,
             version=VERSION,
             summary=(
-                "The 2026 Spanish general election, with its Congreso and Senado contests by constituency and each "
-                "constituency's seats, from the Ministry of the Interior's results site"
+                "The 2026 Spanish general election, with its Congreso and Senado contests by constituency, each "
+                "constituency's seats, lists, and Senado candidates, from the Ministry of the Interior's results site"
             ),
             polity="ES",
         )
+
+        def name(entity: UUID, text: str, lang: str = "en", kind: str = "official") -> None:
+            cs.add("name", entity_id=entity, text=text, lang=lang, kind=kind, is_preferred=kind == "official")
+
         spain = cs.polity("ES")
         source = cs.source(PUBLISHER, TITLE)
         cs.add(
@@ -463,55 +489,130 @@ def build() -> Path:
         )
         for artifact in stored.values():
             cs.artifact(artifact, source)
+        by_item = {
+            item: entity
+            for item, entity in conn.execute(
+                """select x.value, x.entity_id from external_id x join party p on p.id = x.entity_id
+                   where x.scheme = 'wikidata' and p.polity_id = %s
+                   and not exists (select from entity_merge m where m.entity_id = p.id)""",
+                (spain,),
+            ).fetchall()
+        }
+        parties: dict[str, UUID] = {}
+
+        def party_for(chamber: str, code: str) -> UUID:
+            own = labels[chamber][code]
+            head = labels[chamber].get(str(own.get("agrupacion"))) or own
+            abbrev, label = " ".join(str(head["siglas"]).split()), " ".join(str(head["nombre"]).split())
+            key = party_key(abbrev, label)
+            if key in parties:
+                return parties[key]
+            entry = PARTIES.get(key)
+            if entry is not None and entry[0] in by_item:
+                parties[key] = by_item[entry[0]]
+                return parties[key]
+            party = parties[key] = cs.key("es.party", key)
+            if party not in cs.minted:
+                return party
+            cs.add("party", id=party, kind="party", polity_id=spain)
+            if entry is None:
+                name(party, label, "es")
+            else:
+                item, _aliases, _fragment, native, english = entry
+                name(party, native, "es")
+                if english is not None:
+                    name(party, english, "en", "english")
+                cs.add("external_id", entity_id=party, scheme="wikidata", value=item)
+            name(party, abbrev, "es", "abbreviation")
+            return party
+
         election = cs.key("es.election", f"{DAY}:general")
         cs.add("election", id=election, polity_id=spain, kind="general", date_from=DAY, date_to=DAY, status="held")
-        cs.add(
-            "name",
-            entity_id=election,
-            text="2026 Spanish general election",
-            lang="en",
-            kind="official",
-            is_preferred=True,
-        )
-        cs.add(
-            "name",
-            entity_id=election,
-            text="Elecciones generales de 2026",
-            lang="es",
-            kind="native",
-            is_preferred=False,
-        )
+        name(election, "2026 Spanish general election")
+        name(election, "Elecciones generales de 2026", "es", "native")
         path = f"es/{DAY}-general"
         cs.add("slug", path=path, entity_id=election)
-        totals = {"congreso": 0, "senado": 0}
-        for kind, body, area, scheme, code, magnitude, system, default, old, label in sorted(
-            before, key=lambda r: r[8]
-        ):
+        seated = {chamber: 0 for chamber in CHAMBERS}
+        for kind, body, area, code, magnitude, system, default, old, label in sorted(before, key=lambda r: r[7]):
             chamber = "congreso" if kind == "list_allocation" else "senado"
-            stated = seats[chamber].get(code)
-            if chamber == "congreso":
-                if stated is None:
-                    raise ValueError(f"Interior gives no Congreso seats for {code}")
-                magnitude = stated
-            elif stated is not None and stated != magnitude:
-                raise ValueError(f"Senado {code}: Interior gives {stated} seats, 2023 had {magnitude}")
-            totals[chamber] += magnitude
-            contest = cs.key(f"es.{chamber}.contest", f"{DAY}:{code}")
-            cs.add(
-                "contest",
-                id=contest,
-                election_id=election,
-                kind=kind,
-                body_id=body,
-                district_area_id=area,
-                magnitude=magnitude,
-                electoral_system_id=system,
-                default_result_kind=default,
+            branch, tail = old.split("/")[2:]
+            for interior, place, shown in SPLIT.get(code, ((code, None, label),)):
+                row = rows[chamber].pop(interior, None)
+                if row is None:
+                    raise ValueError(f"Interior lists no {chamber} constituency {interior}")
+                seats = row["escrutinio"]["cargos"]
+                if chamber == "senado" and place is None and seats != magnitude:
+                    raise ValueError(f"Senado {interior}: Interior gives {seats} seats, 2023 had {magnitude}")
+                seated[chamber] += seats
+                contest = cs.key(f"es.{chamber}.contest", f"{DAY}:{interior}")
+                cs.add(
+                    "contest",
+                    id=contest,
+                    election_id=election,
+                    kind=kind,
+                    body_id=body,
+                    district_area_id=area if place is None else cs.area("es.isla", place),
+                    magnitude=seats,
+                    electoral_system_id=system,
+                    default_result_kind=default,
+                )
+                name(contest, shown)
+                cs.add("slug", path=f"{path}/{branch}/{tail if place is None else slug(shown)}", entity_id=contest)
+                for entry in row["escrutinio"]["partidos"] or []:
+                    party_code = str(entry.get("codigo"))
+                    if party_code in {"None", "00"}:
+                        continue
+                    own = labels[chamber][party_code]
+                    ballot = " ".join(str(own["nombre"]).split())
+                    if chamber == "congreso":
+                        option = cs.key(f"{SOURCE}.option", f"{DAY}:{interior}:{party_code}")
+                        cs.add(
+                            "contest_option",
+                            id=option,
+                            contest_id=contest,
+                            kind="list",
+                            party_id=party_for(chamber, party_code),
+                            ballot_label=ballot,
+                        )
+                        continue
+                    for person_row in entry.get("candidatos") or []:
+                        full = " ".join(
+                            " ".join(str(part).split())
+                            for part in (
+                                person_row.get("nombre"),
+                                person_row.get("apellido1"),
+                                person_row.get("apellido2"),
+                            )
+                            if part
+                        )
+                        tag = f"{DAY}:{interior}:{person_row['codigo']}"
+                        option = cs.key(f"{SOURCE}.option", tag)
+                        cs.add(
+                            "contest_option",
+                            id=option,
+                            contest_id=contest,
+                            kind="candidate",
+                            party_id=party_for(chamber, party_code),
+                            ballot_label=ballot,
+                        )
+                        person = cs.key(f"{SOURCE}.person", tag)
+                        cs.add("person", id=person)
+                        name(person, full)
+                        cs.add(
+                            "candidacy",
+                            id=cs.key(f"{SOURCE}.candidacy", tag),
+                            person_id=person,
+                            option_id=option,
+                            role="head",
+                            ballot_name=full,
+                            is_independent=False,
+                        )
+        if any(rows.values()):
+            raise ValueError(f"Interior lists constituencies 2023 did not have: {rows}")
+        if seated != totals:
+            raise ValueError(
+                f"the constituencies' seats add up to {seated}, and Interior's national figures to {totals}"
             )
-            cs.add("name", entity_id=contest, text=label, lang="en", kind="official", is_preferred=True)
-            cs.add("slug", path=f"{path}/{old.split('/', 2)[2]}", entity_id=contest)
-        if totals != {"congreso": 350, "senado": 208}:
-            raise ValueError(f"seats add up to {totals}, not 350 deputies and 208 senators")
         return cs.write()
 
 
