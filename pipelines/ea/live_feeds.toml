@@ -1590,3 +1590,11 @@ adapter = "us.ballots"
 interval = 3600
 publisher = "Florida Division of Elections"
 url = "https://countyfilesvbm-ev.floridados.gov/VoteByMailEarlyVotingReports/PublicStats"
+
+[[feed]]
+id = "es.interior_live.2026-11-29"
+adapter = "es.interior_live"
+interval = 30
+params = { proxy = "http://127.0.0.1:41122" }
+publisher = "Ministerio del Interior"
+url = "https://resultados.29neleccionesgenerales.es/"

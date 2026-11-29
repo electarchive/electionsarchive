@@ -12,6 +12,7 @@ from uuid import UUID
 
 import httpx
 
+from ea.sources.es import interior_live
 from ea.sources.us import (
     alameda_rov_live,
     as_live,
@@ -101,6 +102,9 @@ def poll(feed: str, adapter: str, params: dict[str, str], client: httpx.Client) 
         pages = ballots.collect(client)
         with connect() as conn:
             return ballots.poll(conn, feed, pages, fetched_at, RAW / feed / f"{fetched_at:%Y%m%dT%H%M%SZ}")
+    if adapter == "es.interior_live":
+        with connect(autocommit=True) as conn:
+            return interior_live.poll(conn, feed, params, fetched_at, RAW)
     if adapter == "us.enr_2026":
         enr_2026.collect(
             client, {params["state"]}, lambda _, url, content, suffix: pages.update({url: (content, suffix)})
