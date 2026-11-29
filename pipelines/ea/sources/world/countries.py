@@ -5,7 +5,7 @@ from ea.changeset import Changeset
 from ea.store import connect
 
 SOURCE = "world.countries"
-VERSION = "5"
+VERSION = "6"
 COUNTRIES: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "AL": ("Q222", [("sq", "Shqipëria")]),
     "AM": ("Q399", [("hy", "Հայաստան")]),
@@ -25,9 +25,11 @@ COUNTRIES: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "DM": ("Q784", []),
     "DO": ("Q786", [("es", "República Dominicana")]),
     "EC": ("Q736", [("es", "Ecuador")]),
+    "FJ": ("Q712", [("fj", "Viti")]),
     "GD": ("Q769", []),
     "GE": ("Q230", [("ka", "საქართველო")]),
     "GL": ("Q223", [("kl", "Kalaallit Nunaat"), ("da", "Grønland")]),
+    "GM": ("Q1005", []),
     "GT": ("Q774", [("es", "Guatemala")]),
     "GY": ("Q734", []),
     "HK": ("Q8646", [("zh", "香港")]),
