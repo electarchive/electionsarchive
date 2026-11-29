@@ -127,6 +127,8 @@
                 <a
                   href={link.href}
                   rel={link.href === REPOSITORY ? "external" : undefined}
+                  data-sveltekit-reload={link.href.startsWith("/api/") ||
+                    undefined}
                   class="inline-flex items-center gap-0.5 underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                   >{link.label}{#if link.href === REPOSITORY}<ArrowUpRightIcon
                       class="text-muted-foreground block-3.5 inline-3.5"
