@@ -8,7 +8,7 @@ from pathlib import Path
 
 ZONE = "0833a358881098a233459fa820d8cc06"
 RULESET = "8a41ad8f0bb8470ba56ca9cd47d1e431"
-RULE = "dd1698335fe14d84acf0b46ed73765b7"
+MARK = "Surge:"
 TOKEN = Path.home() / ".config/ea/cf-surge-token"
 STATE = Path.home() / ".local/state/ea-surge.json"
 TAIL = 24_000_000
@@ -39,14 +39,14 @@ def api(method: str, path: str, body: dict[str, object] | None = None) -> dict[s
 def rule() -> dict[str, object]:
     rules = api("GET", "").get("rules")
     for entry in rules if isinstance(rules, list) else []:
-        if isinstance(entry, dict) and entry.get("id") == RULE:
+        if isinstance(entry, dict) and str(entry.get("description", "")).startswith(MARK):
             return entry
-    raise RuntimeError(f"rule {RULE} is missing from ruleset {RULESET}")
+    raise RuntimeError(f"no rule described {MARK!r} in ruleset {RULESET}")
 
 
 def toggle(current: dict[str, object], enabled: bool) -> None:
     body = {key: current[key] for key in ("action", "expression", "description") if key in current}
-    api("PATCH", f"/rules/{RULE}", {**body, "enabled": enabled})
+    api("PATCH", f"/rules/{current['id']}", {**body, "enabled": enabled})
 
 
 def shares(now: float) -> tuple[tuple[int, int], tuple[int, int]]:
