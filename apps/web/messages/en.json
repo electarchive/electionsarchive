@@ -4858,6 +4858,8 @@
   "tally_source": "Source: {publisher}",
   "tally_waiting": "Results start arriving after polls close at {time}.",
   "tally_paused": "Live results are paused for now.",
+  "tally_paused_short": "Paused",
+  "tally_og_alt": "Live provisional results for the {chamber} in {place}'s general election: projected seats, the share of the vote counted, and turnout",
   "tally_blank": "Blank",
   "tally_null": "Null",
   "tally_abstention": "Abstention",

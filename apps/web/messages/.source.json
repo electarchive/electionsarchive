@@ -4115,7 +4115,9 @@
     "tally_null": "bbb93ef26e3c101ff11cdd21cab08a94",
     "tally_abstention": "310eb06486590c8a900b77c058561bf1",
     "tally_previous_seats": "d13d8cec722496b5721fce3b6fb6f31e",
-    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00"
+    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00",
+    "tally_paused_short": "e99180abf47a8b3a856e0bcb2656990a",
+    "tally_og_alt": "a409c116a4e1812e1ea6fdd4d2fe80ce"
   },
   "fr": {
     "language_label": "4994a8ffeba4ac3140beb89e8d41f174",
@@ -8233,7 +8235,9 @@
     "tally_null": "bbb93ef26e3c101ff11cdd21cab08a94",
     "tally_abstention": "310eb06486590c8a900b77c058561bf1",
     "tally_previous_seats": "d13d8cec722496b5721fce3b6fb6f31e",
-    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00"
+    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00",
+    "tally_paused_short": "e99180abf47a8b3a856e0bcb2656990a",
+    "tally_og_alt": "a409c116a4e1812e1ea6fdd4d2fe80ce"
   },
   "kmr": {
     "language_label": "4994a8ffeba4ac3140beb89e8d41f174",
@@ -12351,7 +12355,9 @@
     "tally_null": "bbb93ef26e3c101ff11cdd21cab08a94",
     "tally_abstention": "310eb06486590c8a900b77c058561bf1",
     "tally_previous_seats": "d13d8cec722496b5721fce3b6fb6f31e",
-    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00"
+    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00",
+    "tally_paused_short": "e99180abf47a8b3a856e0bcb2656990a",
+    "tally_og_alt": "a409c116a4e1812e1ea6fdd4d2fe80ce"
   },
   "pt-BR": {
     "language_label": "4994a8ffeba4ac3140beb89e8d41f174",
@@ -16469,7 +16475,9 @@
     "tally_null": "bbb93ef26e3c101ff11cdd21cab08a94",
     "tally_abstention": "310eb06486590c8a900b77c058561bf1",
     "tally_previous_seats": "d13d8cec722496b5721fce3b6fb6f31e",
-    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00"
+    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00",
+    "tally_paused_short": "e99180abf47a8b3a856e0bcb2656990a",
+    "tally_og_alt": "a409c116a4e1812e1ea6fdd4d2fe80ce"
   },
   "tr": {
     "language_label": "4994a8ffeba4ac3140beb89e8d41f174",
@@ -20587,6 +20595,8 @@
     "tally_null": "bbb93ef26e3c101ff11cdd21cab08a94",
     "tally_abstention": "310eb06486590c8a900b77c058561bf1",
     "tally_previous_seats": "d13d8cec722496b5721fce3b6fb6f31e",
-    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00"
+    "tally_none_yet": "059c985ea0d712c21dbb402414fc4a00",
+    "tally_paused_short": "e99180abf47a8b3a856e0bcb2656990a",
+    "tally_og_alt": "a409c116a4e1812e1ea6fdd4d2fe80ce"
   }
 }

@@ -4852,6 +4852,8 @@
   "tally_source": "Kaynak: {publisher}",
   "tally_waiting": "Sonuçlar, sandıklar kapandıktan sonra gelmeye başlar. Kapanış saati: {time}.",
   "tally_paused": "Canlı sonuçlar şimdilik durduruldu.",
+  "tally_paused_short": "Durduruldu",
+  "tally_og_alt": "{place} genel seçiminde {chamber} için canlı geçici sonuçlar: tahmini sandalyeler, sayılan oy oranı ve katılım",
   "tally_blank": "Boş",
   "tally_null": "Geçersiz",
   "tally_abstention": "Sandığa gitmeyen",

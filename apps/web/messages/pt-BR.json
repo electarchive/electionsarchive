@@ -4918,6 +4918,8 @@
   "tally_source": "Fonte: {publisher}",
   "tally_waiting": "Os resultados começam a chegar depois que as urnas fecham, às {time}.",
   "tally_paused": "Os resultados ao vivo estão pausados no momento.",
+  "tally_paused_short": "Pausado",
+  "tally_og_alt": "Resultados provisórios ao vivo de {chamber} nas eleições gerais em {place}: projeção de cadeiras, parcela dos votos apurados e comparecimento",
   "tally_blank": "Brancos",
   "tally_null": "Nulos",
   "tally_abstention": "Abstenção",

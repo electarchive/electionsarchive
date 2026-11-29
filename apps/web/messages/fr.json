@@ -4920,6 +4920,8 @@
   "tally_source": "Source : {publisher}",
   "tally_waiting": "Les premiers résultats arriveront après la fermeture des bureaux de vote à {time}.",
   "tally_paused": "Les résultats en direct sont suspendus pour le moment.",
+  "tally_paused_short": "Suspendu",
+  "tally_og_alt": "Résultats provisoires en direct pour {chamber} lors de l’élection générale ({place}) : projection des sièges, part des votes dépouillés et participation",
   "tally_blank": "Blancs",
   "tally_null": "Nuls",
   "tally_abstention": "Abstention",

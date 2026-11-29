@@ -4852,6 +4852,8 @@
   "tally_source": "Quelle: {publisher}",
   "tally_waiting": "Die Wahllokale schließen um {time}. Danach treffen die ersten Ergebnisse ein.",
   "tally_paused": "Die Live-Ergebnisse werden vorerst nicht aktualisiert.",
+  "tally_paused_short": "Pausiert",
+  "tally_og_alt": "Live-Ergebnisse der vorläufigen Auszählung für {chamber} bei der Parlamentswahl in {place}: hochgerechnete Sitze, Anteil der ausgezählten Stimmen und Wahlbeteiligung",
   "tally_blank": "Leer",
   "tally_null": "Ungültig",
   "tally_abstention": "Nichtwähler",

@@ -4852,6 +4852,8 @@
   "tally_source": "Çavkanî: {publisher}",
   "tally_waiting": "Sindoq di {time} de tên girtin. Encam piştî girtinê dest pê dikin bigihêjin.",
   "tally_paused": "Encamên zindî niha hatine rawestandin.",
+  "tally_paused_short": "Rawestandî",
+  "tally_og_alt": "Encamên demkî yên zindî ji bo {chamber} di hilbijartina giştî ya {place} de: kursiyên pêşbînîkirî, para dengên hatine jimartin û beşdarî",
   "tally_blank": "Vala",
   "tally_null": "Nederbasdar",
   "tally_abstention": "Beşdarnebûn",

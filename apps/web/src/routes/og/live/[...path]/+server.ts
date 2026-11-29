@@ -1,30 +1,37 @@
-import type { LiveOption, LiveRace } from "@ea/analytics/live";
-import { Resvg } from "@resvg/resvg-js";
+import type { LiveElection, LiveOption, LiveRace } from "@ea/analytics/live";
 import { error } from "@sveltejs/kit";
-import { Buffer } from "node:buffer";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import satori from "satori";
+import type { Entry } from "#lib/live/ballot.js";
+import type { Band } from "#lib/live/format.js";
 import type { ChamberView, Control, Family, Seat } from "#lib/live/nation.js";
 import type { Summary } from "#lib/live/summary.js";
+import type { Node, Status, Style } from "#lib/server/og/kit.js";
 import { count, percent } from "#lib/format.js";
-import { dated, initial, lead, surname } from "#lib/live/format.js";
+import { entries } from "#lib/live/ballot.js";
+import { swing } from "#lib/live/flips.js";
 import {
+  apart,
+  dated,
+  lead,
+  places,
+  stamp,
+  surname,
+} from "#lib/live/format.js";
+import {
+  allied,
+  blocName,
+  breakdown,
+  caucusNote,
   chamber,
-  odds,
+  isSettled,
+  lane,
   seat,
   seatsOf,
   sides,
   STATES,
 } from "#lib/live/nation.js";
+import { standing } from "#lib/live/standing.js";
 import {
-  prior as lastTime,
-  pair,
-  ranked,
-  standing,
-  sum,
-} from "#lib/live/standing.js";
-import {
+  bandOf,
   closing,
   describe,
   isUncounted,
@@ -34,97 +41,43 @@ import { m } from "#lib/paraglide/messages.js";
 import { getLocale } from "#lib/paraglide/runtime.js";
 import { side } from "#lib/party.js";
 import { remember } from "#lib/server/cache.js";
-import { hexes, shapes } from "#lib/server/live-board.js";
+import { liveBallot } from "#lib/server/live-ballot.js";
+import { shapes } from "#lib/server/live-board.js";
 import { livePage, night } from "#lib/server/live-page.js";
+import {
+  blend,
+  FILL,
+  h,
+  hatch,
+  header,
+  INK,
+  inkOn,
+  INNER,
+  isHex,
+  line,
+  MARKER,
+  memo,
+  mix,
+  MUTED,
+  NEUTRALS,
+  OTHER,
+  PAPER,
+  picture,
+  render,
+  respond,
+  RULE,
+  SERIF,
+} from "#lib/server/og/kit.js";
 import type { RequestHandler } from "./$types";
 
-type Node = {
-  type: string;
-  props: Record<string, unknown> & {
-    style?: Record<string, string | number>;
-    children?: unknown;
-  };
-};
-
-type Status = "live" | "before" | "certified";
-
-const INK = "#15171a";
-const MUTED = "#5b616a";
-const PAPER = "#ffffff";
-const FILL = "#eceef1";
-const RULE = "#dadde2";
-const MARKER = "#ffe03a";
-const OTHER = "#b4b9c0";
-const NEUTRALS = ["#8a9099", "#a9aeb6", "#c6cad0"];
-const ALERT = "#c2410c";
 const YES = "#2e7d4f";
 const NO = "#c2410c";
-const WIDTH = 1200;
-const HEIGHT = 630;
-const INNER = 1096;
-const KEPT = 240;
-const MONOGRAM = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="3" fill="${MARKER}"/><path fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="square" d="M9.5 7 V25 M13.75 7 V25 M18 7 V25 M22.25 7 V25 M5.5 21 L26.5 11"/></svg>`,
-)}`;
+const WAITING = mix(MUTED, 0.2);
+const LATER = mix(MUTED, 0.05);
+const ALLY = mix(MUTED, 0.14);
+const SHARES = { solid: 0.82, likely: 0.62, lean: 0.44, tossup: 0.28 };
 
-const require = createRequire(import.meta.url);
-const fonts = Promise.all(
-  (
-    [
-      ["Piazzolla", "piazzolla", 400],
-      ["Sofia", "sofia-sans-semi-condensed", 400],
-      ["Sofia", "sofia-sans-semi-condensed", 600],
-      ["Sofia", "sofia-sans-semi-condensed", 800],
-    ] as const
-  ).flatMap(([name, family, weight]) =>
-    ["latin", "latin-ext"].map(async (subset) => ({
-      name: `${name} ${subset}`,
-      weight,
-      style: "normal" as const,
-      data: await readFile(
-        require.resolve(
-          `@fontsource/${family}/files/${family}-${subset}-${weight}-normal.woff`,
-        ),
-      ),
-    })),
-  ),
-);
-
-const rendered = new Map<
-  string,
-  Promise<{ png: Uint8Array; status: Status }>
->();
-
-const h = (
-  style: Record<string, string | number>,
-  children?: unknown,
-): Node => ({ type: "div", props: { style, children } });
-
-function picture(svg: string, width: number, height: number): Node {
-  return {
-    type: "img",
-    props: {
-      src: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
-      width,
-      height,
-    },
-  };
-}
-
-function isHex(color: string | null | undefined): color is string {
-  return color != null && /^#[\da-f]{6}$/iu.test(color);
-}
-
-function mix(color: string, amount: number) {
-  const share = Math.max(0, Math.min(1, amount));
-  const channels = [1, 3, 5].map((start) => {
-    const value = Number.parseInt(color.slice(start, start + 2), 16);
-    return Math.round(value * share + 255 * (1 - share))
-      .toString(16)
-      .padStart(2, "0");
-  });
-  return `#${channels.join("")}`;
-}
+const rendered = memo<{ png: Uint8Array; status: Status }>(240);
 
 function hue(option: LiveOption | null | undefined, index = 0) {
   const color = option?.party?.color ?? option?.color;
@@ -144,160 +97,20 @@ function hue(option: LiveOption | null | undefined, index = 0) {
   return NEUTRALS[index % NEUTRALS.length] ?? MUTED;
 }
 
-function line(text: string, style: Record<string, string | number>) {
-  return h(
-    {
-      display: "block",
-      overflow: "hidden",
-      whiteSpace: "nowrap",
-      textOverflow: "ellipsis",
-      ...style,
-    },
-    text,
-  );
+function bandFill(band: Band, options: Array<LiveOption>) {
+  if (isHex(band.fill)) {
+    return band.fill;
+  }
+  const only = band.ids.length === 1 ? band.ids[0] : null;
+  const index = options.findIndex((option) => option.id === only);
+  const color = index === -1 ? null : hue(options[index], index);
+  return color == null || NEUTRALS.includes(color) ? MARKER : color;
 }
 
-function pill(status: Status) {
-  const isLive = status === "live";
-  return h(
-    {
-      display: "flex",
-      alignItems: "center",
-      gap: 10,
-      padding: "5px 15px",
-      borderRadius: 999,
-      fontSize: 20,
-      fontWeight: 600,
-      color: isLive ? PAPER : INK,
-      backgroundColor: isLive ? INK : PAPER,
-      border: isLive ? `2px solid ${INK}` : `2px solid ${RULE}`,
-    },
-    [
-      ...(isLive
-        ? [
-            h({
-              width: 10,
-              height: 10,
-              borderRadius: 999,
-              backgroundColor: ALERT,
-            }),
-          ]
-        : []),
-      status === "live"
-        ? m.night_status_live()
-        : status === "before"
-          ? m.night_status_before()
-          : m.night_status_certified(),
-    ],
-  );
-}
-
-function header(status: Status, newest: string | null, context: string) {
-  return h(
-    {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      width: INNER,
-    },
-    [
-      h(
-        {
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
-          fontSize: 20,
-          color: MUTED,
-        },
-        [
-          pill(status),
-          ...[
-            context,
-            newest == null ? "" : m.night_updated({ time: dated(newest) }),
-          ]
-            .filter((part) => part !== "")
-            .map((part) => line(part, { maxWidth: 420 })),
-        ],
-      ),
-      h(
-        {
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          fontSize: 22,
-          fontWeight: 800,
-          letterSpacing: "-0.01em",
-        },
-        [
-          { type: "img", props: { src: MONOGRAM, width: 28, height: 28 } },
-          m.wordmark(),
-        ],
-      ),
-    ],
-  );
-}
-
-function heading(title: string, headline: string, width: number) {
-  const size = title.length > 44 ? 44 : title.length > 26 ? 52 : 60;
-  return [
-    h(
-      {
-        display: "flex",
-        width,
-        marginTop: 30,
-        fontWeight: 800,
-        fontSize: size,
-        lineHeight: 1,
-        letterSpacing: "-0.025em",
-      },
-      title,
-    ),
-    h(
-      {
-        display: "flex",
-        width,
-        marginTop: 14,
-        fontFamily: "Piazzolla latin, Piazzolla latin-ext",
-        fontSize: 25,
-        lineHeight: 1.3,
-        color: MUTED,
-      },
-      headline,
-    ),
-  ];
-}
-
-function meter(share: number | null) {
-  return h(
-    {
-      display: "flex",
-      flexGrow: 1,
-      height: 8,
-      borderRadius: 999,
-      backgroundColor: FILL,
-      overflow: "hidden",
-    },
-    share == null
-      ? []
-      : [
-          h({
-            width: `${Math.min(1, share) * 100}%`,
-            height: "100%",
-            backgroundColor: INK,
-          }),
-        ],
-  );
-}
-
-function segment(amount: number, size: number, color: string) {
-  return h({
-    width: `${(amount / size) * 100}%`,
-    height: "100%",
-    backgroundColor: color,
-  });
-}
-
-function colorOf(control: Control, family: Family) {
+function familyColor(family: Family, control: Control) {
+  if (isHex(family.color)) {
+    return family.color;
+  }
   const raw = control.parties[family.id]?.color;
   if (isHex(raw)) {
     return raw;
@@ -305,729 +118,569 @@ function colorOf(control: Control, family: Family) {
   return /republican/iu.test(family.name) ? "#c01c28" : "#1a5fb4";
 }
 
-function tally(
-  view: ChamberView,
-  seats: Array<Seat>,
-  [left, right]: [Family, Family],
-) {
-  const held = { left: 0, right: 0 };
-  for (const entry of seats) {
-    if (
-      entry.rating !== "unopposed" &&
-      (entry.side == null || entry.summary.total === 0 || entry.summary.isShort)
-    ) {
-      if (entry.held === left.id) {
-        held.left += 1;
-      } else if (entry.held === right.id) {
-        held.right += 1;
-      }
-    }
-  }
-  const isCounting = seats.some((entry) => entry.summary.total > 0);
-  return {
-    held,
-    isCounting,
-    other: seatsOf(view.tallies.other),
-    left: seatsOf(view.tallies.left) + (isCounting ? 0 : held.left),
-    right: seatsOf(view.tallies.right) + (isCounting ? 0 : held.right),
-  };
-}
-
-function figure(
-  value: number,
-  color: string,
-  isEnd: boolean,
-  isCounting: boolean,
-) {
+function heading(title: string, size: number, width: number) {
   return h(
     {
       display: "flex",
-      justifyContent: isEnd ? "flex-end" : "flex-start",
-      width: 70,
-      fontSize: 40,
+      width,
       fontWeight: 800,
-      lineHeight: 1,
-      letterSpacing: "-0.02em",
-      color: isCounting ? color : mix(color, 0.5),
+      fontSize: size,
+      lineHeight: 1.02,
+      letterSpacing: "-0.025em",
     },
-    count(value),
+    title,
   );
 }
 
-function rowHeader(label: string, detail: string, aside: string) {
+function sizeFor(title: string, width: number) {
+  const fits = (width / 0.46) * 1.9;
+  return Math.max(
+    34,
+    Math.min(60, Math.floor(fits / Math.max(1, title.length))),
+  );
+}
+
+function headline(text: string, width: number) {
   return h(
     {
       display: "flex",
-      alignItems: "baseline",
-      justifyContent: "space-between",
-      fontSize: 19,
+      width,
+      marginTop: 12,
+      fontFamily: SERIF,
+      fontSize: 24,
+      lineHeight: 1.3,
       color: MUTED,
     },
+    text,
+  );
+}
+
+function meter(share: number, color = INK, width: number | null = null) {
+  return h(
+    {
+      display: "flex",
+      ...(width == null ? { flexGrow: 1 } : { width }),
+      height: 8,
+      borderRadius: 999,
+      backgroundColor: FILL,
+      overflow: "hidden",
+    },
     [
-      h({ display: "flex", alignItems: "baseline", gap: 12 }, [
-        h(
-          { display: "flex", fontSize: 26, fontWeight: 800, color: INK },
-          label,
-        ),
-        detail,
-      ]),
-      aside,
+      h({
+        width: `${Math.max(0, Math.min(1, share)) * 100}%`,
+        height: "100%",
+        borderRadius: 999,
+        backgroundColor: color,
+      }),
     ],
   );
 }
 
-function governorRow(
-  view: ChamberView,
-  seats: Array<Seat>,
-  pairing: [Family, Family],
-  [leftColor, rightColor]: [string, string],
-) {
-  const totals = tally(view, seats, pairing);
-  const notUp =
-    view.tallies.left.holdover +
-    view.tallies.right.holdover +
-    view.tallies.other.holdover;
-  const ordered = seats.toSorted(
-    (a, b) =>
-      b.lean - a.lean ||
-      a.summary.race.state.localeCompare(b.summary.race.state),
-  );
-  const tint = (entry: Seat) => {
-    const id = entry.summary.total > 0 ? entry.side : entry.held;
-    const color =
-      id === pairing[0].id
-        ? leftColor
-        : id === pairing[1].id
-          ? rightColor
-          : id == null
-            ? null
-            : OTHER;
-    if (color == null) {
-      return FILL;
-    }
-    if (entry.rating === "won" || entry.rating === "unopposed") {
-      return mix(color, 1);
-    }
-    if (entry.rating === "projected") {
-      return mix(color, 0.85);
-    }
-    return mix(
-      color,
-      entry.summary.total > 0
-        ? 0.3 + 0.4 * Math.min(1, Math.abs(entry.lean))
-        : 0.24,
-    );
-  };
-  const stack = ordered.length > 18 ? 2 : 1;
-  const columns = Math.ceil(ordered.length / stack);
-  const size = stack === 2 ? 15 : Math.min(26, Math.floor(332 / columns) - 3);
-  const tile = (entry: Seat | undefined) =>
-    h({
-      width: size,
-      height: stack === 2 ? size : 26,
-      borderRadius: 3,
-      backgroundColor: entry == null ? PAPER : tint(entry),
-    });
-  return h({ display: "flex", flexDirection: "column", gap: 8 }, [
-    rowHeader(
-      m.night_nation_governors(),
-      m.night_governors_races({ count: count(seats.length) }),
-      m.night_tally_not_up({ count: count(notUp) }),
-    ),
-    h({ display: "flex", alignItems: "center", gap: 14 }, [
-      figure(totals.left, leftColor, false, totals.isCounting),
-      h(
-        { display: "flex", flexGrow: 1, justifyContent: "center", gap: 3 },
-        Array.from({ length: columns }, (_, column) =>
-          h(
-            { display: "flex", flexDirection: "column", gap: 3 },
-            Array.from({ length: stack }, (_, row) =>
-              tile(ordered[column * stack + row]),
-            ),
-          ),
-        ),
-      ),
-      figure(totals.right, rightColor, true, totals.isCounting),
-    ]),
-  ]);
-}
-
-function chamberRow(
-  view: ChamberView,
-  seats: Array<Seat>,
-  label: string,
-  pairing: [Family, Family],
-  [leftColor, rightColor]: [string, string],
-) {
-  const { size } = view;
-  const { held, other, isCounting, ...totals } = tally(view, seats, pairing);
-  return h({ display: "flex", flexDirection: "column", gap: 8 }, [
-    rowHeader(
-      label,
-      m.night_state_seats_up({ count: count(seats.length) }),
-      m.night_chamber_majority({ count: count(view.majority) }),
-    ),
-    h({ display: "flex", alignItems: "center", gap: 14 }, [
-      figure(totals.left, leftColor, false, isCounting),
-      h({ display: "flex", position: "relative", flexGrow: 1, height: 26 }, [
-        h(
-          {
-            display: "flex",
-            width: "100%",
-            height: "100%",
-            backgroundColor: FILL,
-            borderRadius: 3,
-            overflow: "hidden",
-          },
-          [
-            segment(view.tallies.left.holdover, size, mix(leftColor, 0.62)),
-            segment(view.tallies.left.won, size, leftColor),
-            segment(view.tallies.left.projected, size, mix(leftColor, 0.85)),
-            segment(view.tallies.left.ahead, size, mix(leftColor, 0.42)),
-            segment(held.left, size, mix(leftColor, 0.16)),
-            h({ flexGrow: 1, height: "100%" }),
-            segment(other, size, OTHER),
-            segment(held.right, size, mix(rightColor, 0.16)),
-            segment(view.tallies.right.ahead, size, mix(rightColor, 0.42)),
-            segment(view.tallies.right.projected, size, mix(rightColor, 0.85)),
-            segment(view.tallies.right.won, size, rightColor),
-            segment(view.tallies.right.holdover, size, mix(rightColor, 0.62)),
-          ],
-        ),
-        h({
-          position: "absolute",
-          left: `${(view.majority / size) * 100}%`,
-          top: -6,
-          width: 2,
-          height: 38,
-          marginLeft: -1,
-          backgroundColor: INK,
-        }),
-      ]),
-      figure(totals.right, rightColor, true, isCounting),
-    ]),
-  ]);
-}
-
-async function nationBody(
-  path: string,
-  date: string,
-  summaries: Array<Summary>,
-  isBefore: boolean,
-) {
-  const [page, layout] = await Promise.all([livePage(path, null), hexes(date)]);
-  const control = page.control;
-  const pairing = sides(control);
-  if (control == null || pairing == null) {
-    return null;
-  }
-  const colors: [string, string] = [
-    colorOf(control, pairing[0]),
-    colorOf(control, pairing[1]),
-  ];
-  const seats = summaries
-    .filter((summary) => summary.race.office !== "other")
-    .map((summary) => seat(summary, control, pairing));
-  const pick = (office: "senate" | "house" | "governor") =>
-    seats.filter(
-      (entry) =>
-        entry.summary.race.office === office &&
-        STATES.has(entry.summary.race.state),
-    );
-  const rows = [
-    ...(
-      [
-        ["senate", m.night_nation_senate()],
-        ["house", m.night_nation_house()],
-      ] as const
-    ).map(([office, label]) =>
-      chamberRow(
-        chamber(pick(office), office, control, pairing),
-        pick(office),
-        label,
-        pairing,
-        colors,
-      ),
-    ),
-    governorRow(
-      chamber(pick("governor"), "governor", control, pairing),
-      pick("governor"),
-      pairing,
-      colors,
-    ),
-  ];
-  const side = (id: string | null) =>
-    id == null
-      ? null
-      : (control.families[id] ?? id) === pairing[0].id
-        ? colors[0]
-        : (control.families[id] ?? id) === pairing[1].id
-          ? colors[1]
-          : OTHER;
-  let map: Node | null = null;
-  if (layout != null) {
-    const fips = new Map(
-      Object.entries(layout.labels).map(([code, label]) => [
-        label[2].toLowerCase(),
-        code,
-      ]),
-    );
-    const fills = new Map<string, string>();
-    for (const entry of pick("house")) {
-      const { state, district } = entry.summary.race;
-      const prefix = fips.get(state);
-      if (prefix == null || district == null) {
-        continue;
-      }
-      const number = Number(district);
-      const code = `${prefix}${Number.isSafeInteger(number) ? String(number).padStart(2, "0") : district}`;
-      const now = side(entry.side);
-      const before = side(entry.held);
-      let fill = before == null ? FILL : mix(before, 0.2);
-      if (entry.rating === "unopposed" && now != null) {
-        fill = mix(now, 1);
-      } else if (now != null && entry.summary.total > 0) {
-        fill = mix(
-          now,
-          entry.rating === "won"
-            ? 1
-            : entry.rating === "projected"
-              ? 0.85
-              : 0.3 + 0.4 * Math.min(1, Math.abs(entry.lean)),
-        );
-      }
-      fills.set(code, fill);
-    }
-    const boxes = Object.values(layout.bounds);
-    const west = Math.min(...boxes.map((box) => box[0])) - 1;
-    const north = Math.min(...boxes.map((box) => box[1])) - 1;
-    const wide = Math.max(...boxes.map((box) => box[2])) + 1 - west;
-    const tall = Math.max(...boxes.map((box) => box[3])) + 1 - north;
-    const svg = [
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${west} ${north} ${wide} ${tall}">`,
-      ...Object.entries(layout.districts).map(
-        ([code, d]) =>
-          `<path d="${d}" fill="${fills.get(code) ?? FILL}" stroke="${PAPER}" stroke-width="0.18" stroke-linejoin="round"/>`,
-      ),
-      ...Object.values(layout.states).map(
-        (d) =>
-          `<path d="${d}" fill="none" stroke="${INK}" stroke-opacity="0.55" stroke-width="0.32" stroke-linejoin="round"/>`,
-      ),
-      "</svg>",
-    ].join("");
-    const width = 560;
-    const height = Math.round((width * tall) / wide);
-    const key = (color: string, text: string) =>
-      h({ display: "flex", alignItems: "center", gap: 8 }, [
-        h({ width: 14, height: 14, borderRadius: 2, backgroundColor: color }),
-        text,
-      ]);
-    map = h(
-      { display: "flex", flexDirection: "column", alignItems: "flex-end" },
-      [
-        picture(svg, width, height),
-        h(
-          {
-            display: "flex",
-            gap: 20,
-            marginTop: 10,
-            fontSize: 18,
-            color: MUTED,
-          },
-          isBefore
-            ? [
-                key(
-                  mix(colors[0], 0.2),
-                  m.night_state_held({ party: pairing[0].name }),
-                ),
-                key(
-                  mix(colors[1], 0.2),
-                  m.night_state_held({ party: pairing[1].name }),
-                ),
-              ]
-            : [
-                key(colors[0], pairing[0].short),
-                key(colors[1], pairing[1].short),
-                m.night_house_map(),
-              ],
-        ),
-      ],
-    );
-  }
-  return { rows, map };
-}
-
-function candidate(
-  race: LiveRace,
-  summary: Summary,
-  index: number,
-  prior: Array<number>,
-) {
-  const option = race.options[index];
-  const color = hue(option, index);
-  const isCounting = summary.total > 0;
-  const priorTotal = sum(prior);
-  const share = isCounting
-    ? (summary.totals[index] ?? 0) / summary.total
-    : priorTotal > 0
-      ? (prior[index] ?? 0) / priorTotal
-      : null;
-  const isWinner = option != null && summary.winner?.id === option.id;
-  const tag = (text: string, background: string, border: string) =>
-    h(
-      {
-        display: "flex",
-        padding: "1px 8px",
-        fontSize: 17,
-        fontWeight: 800,
-        color: INK,
-        backgroundColor: background,
-        border: `1.5px solid ${border}`,
-        borderRadius: 3,
-      },
-      text,
-    );
+function chip(text: string, style: Style = {}) {
   return h(
     {
       display: "flex",
       alignItems: "center",
-      gap: 20,
-      paddingLeft: 20,
-      borderLeft: `7px solid ${color}`,
+      gap: 7,
+      padding: "2px 10px",
+      borderRadius: 999,
+      fontSize: 16,
+      fontWeight: 600,
+      whiteSpace: "nowrap",
+      ...style,
+    },
+    text,
+  );
+}
+
+function badge(band: Band, isMeasure: boolean, ink: string) {
+  const text = band.isUnopposed
+    ? m.night_state_unopposed()
+    : band.isProjected
+      ? isMeasure
+        ? m.night_band_projected_answer()
+        : m.night_band_projected()
+      : isMeasure
+        ? m.night_band_certified_answer()
+        : band.ids.length > 1
+          ? m.night_band_certified_seats()
+          : m.night_band_certified();
+  const isOutlined = band.isProjected || band.isUnopposed;
+  const color = isOutlined ? ink : inkOn(ink);
+  return h(
+    {
+      display: "flex",
+      alignItems: "center",
+      gap: 7,
+      padding: band.isUnopposed ? "2px 12px" : "2px 12px 2px 6px",
+      borderRadius: 999,
+      fontSize: 16,
+      fontWeight: 600,
+      whiteSpace: "nowrap",
+      color,
+      backgroundColor: isOutlined ? "transparent" : ink,
+      border: `1.5px ${band.isProjected ? "dashed" : "solid"} ${ink}`,
+    },
+    [...(band.isUnopposed ? [] : [check(color, 18, band.isProjected)]), text],
+  );
+}
+
+type Held = { short: string; color: string } | null;
+
+function seatChip(held: Held, isOnFill: boolean) {
+  if (held == null) {
+    return null;
+  }
+  const color = isHex(held.color) ? held.color : MUTED;
+  return chip(m.night_state_held_seat({ party: held.short }), {
+    fontSize: 15,
+    fontWeight: 400,
+    color: isOnFill ? "inherit" : blend(color, INK, 0.45),
+    backgroundColor: isOnFill ? "transparent" : mix(color, 0.1),
+    border: `1.5px solid ${isOnFill ? "currentColor" : mix(color, 0.5)}`,
+  });
+}
+
+function arrow(color: string) {
+  return picture(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    14,
+    14,
+  );
+}
+
+function check(color: string, size: number, isDashed: boolean) {
+  return picture(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${color}" stroke-width="2"${isDashed ? ' stroke-dasharray="3.2 2.4"' : ""}/><path d="m8 12.5 2.8 2.8L16.5 9.5" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    size,
+    size,
+  );
+}
+
+function flipChip(held: Held, to: Held, flip: "flipped" | "leading") {
+  if (held == null || to == null) {
+    return null;
+  }
+  const color = isHex(to.color) ? to.color : MUTED;
+  const look = hatch(color, flip === "flipped");
+  return h(
+    {
+      display: "flex",
+      alignItems: "center",
+      gap: 7,
+      padding: "2px 8px",
+      fontSize: 15,
+      fontWeight: 600,
+      color: INK,
+      backgroundColor: FILL,
+      borderRadius: 3,
     },
     [
-      h({ display: "flex", flexDirection: "column", flexGrow: 1, width: 470 }, [
-        h({ display: "flex", alignItems: "center", gap: 12 }, [
-          line(option?.label ?? "", {
-            maxWidth: isWinner || option?.isIncumbent === true ? 330 : 470,
-            fontSize: 36,
-            fontWeight: 800,
-            letterSpacing: "-0.015em",
-          }),
-          ...(isWinner ? [tag(m.night_winner(), MARKER, MARKER)] : []),
-          ...(option?.isIncumbent === true && !isWinner
-            ? [tag(m.results_incumbent(), PAPER, RULE)]
-            : []),
-        ]),
-        line(
-          option?.party?.name ??
-            (isCounting
-              ? m.night_votes({ count: count(summary.totals[index] ?? 0) })
-              : ""),
-          { maxWidth: 380, marginTop: 2, fontSize: 21, color: MUTED },
-        ),
-      ]),
-      ...(share == null
-        ? []
-        : [
-            h(
-              {
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-end",
-              },
-              [
-                h(
-                  {
-                    display: "flex",
-                    fontSize: isCounting ? 62 : 40,
-                    fontWeight: 800,
-                    lineHeight: 0.95,
-                    letterSpacing: "-0.03em",
-                    color: isCounting ? INK : OTHER,
-                  },
-                  percent(share),
-                ),
-                h(
-                  { display: "flex", fontSize: 18, color: MUTED },
-                  isCounting
-                    ? option?.party == null
-                      ? ""
-                      : m.night_votes({
-                          count: count(summary.totals[index] ?? 0),
-                        })
-                    : m.night_table_base(),
-                ),
-              ],
-            ),
-          ]),
+      h({
+        width: 13,
+        height: 13,
+        borderRadius: 2,
+        backgroundColor: look.fill,
+        backgroundImage:
+          flip === "flipped"
+            ? `repeating-linear-gradient(135deg, ${look.stripe} 0px, ${look.stripe} 1.5px, transparent 1.5px, transparent 4px)`
+            : "none",
+        border: flip === "leading" ? `1.5px dashed ${color}` : "none",
+      }),
+      h(
+        {
+          display: "flex",
+          color: blend(isHex(held.color) ? held.color : MUTED, INK, 0.8),
+        },
+        held.short,
+      ),
+      arrow(MUTED),
+      h({ display: "flex", color: blend(color, INK, 0.8) }, to.short),
+      h(
+        { display: "flex", fontWeight: 400, color: MUTED },
+        flip === "flipped" ? m.map_flipped() : m.night_flip_status_leading(),
+      ),
     ],
   );
 }
 
-function standingsBody(summary: Summary, seats: number, width: number) {
-  const { race, totals, total } = summary;
-  const order = ranked(totals).filter(
-    (index) => race.options[index]?.isWriteIn !== true,
-  );
-  const top = Math.max(1, totals[order[0] ?? 0] ?? 0);
-  const isCounting = total > 0;
-  const ranks = !isCounting
-    ? order.slice(0, 7).map((_, rank) => rank)
-    : seats + 2 <= 7
-      ? order.slice(0, seats + 2).map((_, rank) => rank)
-      : [0, 1, 2, null, seats - 2, seats - 1, seats, seats + 1];
-  const row = (rank: number) => {
-    const index = order[rank];
-    const option = index == null ? null : race.options[index];
-    if (index == null || option == null) {
-      return [];
+type Row = {
+  option: LiveOption;
+  index: number;
+  votes: number;
+  share: number;
+  isAhead: boolean;
+  isCalled: boolean;
+};
+
+function results(
+  race: LiveRace,
+  summary: Summary,
+  band: Band | null,
+  limit: number,
+) {
+  const now = standing(race, { at: null, isFinal: true });
+  const seats = race.seats ?? 1;
+  const isWaiting = now.total === 0;
+  const order = isWaiting
+    ? race.options.flatMap((option, index) => (option.isWriteIn ? [] : [index]))
+    : now.order.filter(
+        (index) =>
+          race.options[index]?.isWriteIn !== true ||
+          (now.totals[index] ?? 0) > 0,
+      );
+  const rows: Array<Row> = [];
+  for (const [rank, index] of order.entries()) {
+    const option = race.options[index];
+    if (option == null) {
+      continue;
     }
-    const isInside =
-      race.certified == null
-        ? total > 0 && rank < seats
-        : race.certified.winners.includes(option.id);
-    const votes = totals[index] ?? 0;
-    return [
-      h({ display: "flex", alignItems: "center", gap: 16, height: 34 }, [
-        h(
-          {
-            display: "flex",
-            justifyContent: "flex-end",
-            width: 30,
-            fontSize: 18,
-            color: MUTED,
-          },
-          isCounting ? String(rank + 1) : "",
-        ),
-        h({
-          width: 6,
-          height: 26,
-          backgroundColor: isInside ? hue(option, index) : FILL,
-        }),
-        line(option.label, {
-          flexGrow: 1,
-          width: 0,
-          fontSize: 25,
-          fontWeight: isInside ? 800 : isCounting ? 400 : 600,
-          color: isInside || !isCounting ? INK : MUTED,
-        }),
-        ...(total === 0
-          ? []
-          : [
-              h(
-                {
-                  display: "flex",
-                  width: 150,
-                  height: 10,
-                  backgroundColor: FILL,
-                  borderRadius: 2,
-                  overflow: "hidden",
-                },
-                [
-                  h({
-                    width: `${(votes / top) * 100}%`,
-                    height: "100%",
-                    backgroundColor: isInside ? hue(option, index) : OTHER,
-                  }),
-                ],
-              ),
-              h(
-                {
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  width: 110,
-                  fontSize: 24,
-                  fontWeight: isInside ? 800 : 400,
-                  color: isInside ? INK : MUTED,
-                },
-                count(votes),
-              ),
-            ]),
-      ]),
-    ];
+    const votes = now.totals[index] ?? 0;
+    const isCalled = band?.ids.includes(option.id) === true;
+    rows.push({
+      option,
+      index,
+      votes,
+      share: now.total > 0 ? votes / now.total : 0,
+      isCalled,
+      isAhead: !isWaiting && (band == null ? rank < seats : isCalled),
+    });
+  }
+  const shareOf = (rank: number) => rows[rank]?.share ?? 0;
+  const top = Math.max(0, seats - 1);
+  const digits = places([shareOf(top) - shareOf(top + 1)]);
+  return {
+    now,
+    rows,
+    shown: rows.slice(0, limit),
+    hidden: Math.max(0, rows.length - limit),
+    digits,
+    isWaiting,
+    seats,
+    counted: summary.counted,
   };
-  const rule = (label: string) =>
-    h({ display: "flex", alignItems: "center", gap: 12, height: 22 }, [
-      h({ flexGrow: 1, borderTop: `2px dashed ${MUTED}` }),
-      h({ display: "flex", fontSize: 16, color: MUTED }, label),
-      h({ flexGrow: 1, borderTop: `2px dashed ${MUTED}` }),
-    ]);
-  const gap = h(
-    {
-      display: "flex",
-      paddingLeft: 46,
-      height: 18,
-      fontSize: 18,
-      color: MUTED,
-    },
-    "…",
-  );
-  return h({ display: "flex", flexDirection: "column", width }, [
-    ...ranks.flatMap((rank) =>
-      rank == null
-        ? [gap]
-        : [
-            ...(isCounting && rank === seats
-              ? [rule(m.night_seats_line({ count: count(seats) }))]
-              : []),
-            ...row(rank),
-          ],
-    ),
-    ...(!isCounting && order.length > ranks.length
-      ? [
+}
+
+type Results = ReturnType<typeof results>;
+
+function list(found: Results, width: number, isPartisan: boolean) {
+  const scale = Math.max(0.01, ...found.rows.map((row) => row.share));
+  const bar = width < 900 ? 120 : 260;
+  const rows: Array<Node> = [];
+  for (const [rank, row] of found.shown.entries()) {
+    if (found.seats > 1 && rank === found.seats && !found.isWaiting) {
+      rows.push(
+        h({ display: "flex", alignItems: "center", gap: 12, height: 24 }, [
+          h({ flexGrow: 1, borderTop: `1.5px dashed ${MUTED}` }),
           h(
-            {
-              display: "flex",
-              paddingLeft: 68,
-              marginTop: 6,
-              fontSize: 21,
-              color: MUTED,
-            },
-            moreCandidates(order.length - ranks.length),
+            { display: "flex", fontSize: 15, color: MUTED },
+            m.night_seats_line({ count: count(found.seats) }),
           ),
-        ]
-      : []),
-  ]);
-}
-
-function moreCandidates(hidden: number) {
-  return hidden === 1
-    ? m.night_og_seats_more_one()
-    : m.night_og_seats_more({ count: count(hidden) });
-}
-
-function raceBody(summary: Summary, width: number) {
-  const { race } = summary;
-  const [a, b] = pair(race);
-  const isSilent = isUncounted(summary);
-  const named = race.options.flatMap((option, index) =>
-    race.unopposed?.options.includes(option.id) === true ? [index] : [],
-  );
-  const shown = isSilent
-    ? named.slice(0, 3)
-    : race.options.length > 1
-      ? [a, b]
-      : [a];
-  const prior = race.options.map((_, index) =>
-    isSilent
-      ? 0
-      : sum(race.baseline.map((row) => (row.shares[index] ?? 0) * row.turnout)),
-  );
-  const isCounting = summary.total > 0;
-  const base = isCounting ? summary.totals : prior;
-  const total = Math.max(1, sum(base));
-  const shareA = (base[a] ?? 0) / total;
-  const shareB = shown.length > 1 ? (base[b] ?? 0) / total : 0;
-  const rest = sum(base) === 0 ? 0 : Math.max(0, 1 - shareA - shareB);
-  const tint = (color: string) => (isCounting ? color : mix(color, 0.35));
-  const last = isSilent ? null : lastTime(race);
-  const top = last?.leader == null ? null : race.options[last.leader];
-  const baseline =
-    last?.margin != null && top != null
-      ? m.night_tip_baseline({
-          margin: `${top.party == null ? surname(top) : initial(top)}+${lead(last.margin)}`,
-        })
-      : null;
-  const chance =
-    summary.chance != null && summary.favorite != null
-      ? m.night_nation_chance({
-          name: surname(summary.favorite),
-          chance: odds(summary.chance),
-        })
-      : null;
-  return h({ display: "flex", flexDirection: "column", width, gap: 22 }, [
-    ...shown.map((index) => candidate(race, summary, index, prior)),
-    ...(isSilent
-      ? named.length > shown.length
-        ? [
-            h(
-              { display: "flex", fontSize: 20, color: MUTED },
-              moreCandidates(named.length - shown.length),
-            ),
-          ]
-        : []
-      : [
+          h({ flexGrow: 1, borderTop: `1.5px dashed ${MUTED}` }),
+        ]),
+      );
+    }
+    const color = hue(row.option, row.index);
+    const room = width - bar - (found.isWaiting ? 90 : 300);
+    const nameRoom =
+      room - (row.option.isIncumbent ? 104 : 0) - (row.isCalled ? 32 : 0);
+    rows.push(
+      h(
+        {
+          display: "flex",
+          alignItems: "center",
+          gap: 18,
+          height: isPartisan ? 58 : 46,
+          paddingLeft: 14,
+          borderLeft: `5px solid ${color}`,
+          borderBottom: `1px solid ${RULE}`,
+        },
+        [
           h(
             {
               display: "flex",
-              height: 16,
+              flexDirection: "column",
+              justifyContent: "center",
+              flexGrow: 1,
+              width: 0,
+            },
+            [
+              h({ display: "flex", alignItems: "center", gap: 10 }, [
+                line(row.option.label, {
+                  maxWidth: nameRoom,
+                  fontSize: 24,
+                  fontWeight: row.isAhead ? 800 : 600,
+                  letterSpacing: "-0.01em",
+                }),
+                ...(row.isCalled ? [check(INK, 22, true)] : []),
+                ...(row.option.isIncumbent
+                  ? [
+                      chip(m.results_incumbent(), {
+                        borderRadius: 3,
+                        padding: "0px 6px",
+                        fontSize: 14,
+                        color: MUTED,
+                        backgroundColor: FILL,
+                      }),
+                    ]
+                  : []),
+              ]),
+              ...(isPartisan
+                ? [
+                    line(row.option.party?.name ?? m.night_no_party(), {
+                      maxWidth: room,
+                      fontSize: 17,
+                      color: MUTED,
+                    }),
+                  ]
+                : []),
+            ],
+          ),
+          ...(found.isWaiting
+            ? [
+                h(
+                  { display: "flex", fontSize: 24, color: mix(MUTED, 0.5) },
+                  "–",
+                ),
+              ]
+            : [
+                h(
+                  {
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    width: 110,
+                    fontSize: 18,
+                    color: MUTED,
+                  },
+                  count(row.votes),
+                ),
+                h(
+                  {
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    width: 100,
+                    fontSize: 28,
+                    fontWeight: row.isAhead ? 800 : 600,
+                    letterSpacing: "-0.02em",
+                  },
+                  percent(row.share, found.digits),
+                ),
+              ]),
+          h(
+            {
+              display: "flex",
+              width: bar,
+              height: 10,
+              borderRadius: 999,
               backgroundColor: FILL,
-              borderRadius: 3,
               overflow: "hidden",
             },
-            sum(base) === 0
+            found.isWaiting
               ? []
               : [
                   h({
-                    width: `${shareA * 100}%`,
+                    width: `${(row.share / scale) * 100}%`,
                     height: "100%",
-                    backgroundColor: tint(hue(race.options[a], a)),
-                  }),
-                  h({
-                    width: `${rest * 100}%`,
-                    height: "100%",
-                    backgroundColor: tint(OTHER),
-                  }),
-                  h({ flexGrow: 1, height: "100%" }),
-                  h({
-                    width: `${shareB * 100}%`,
-                    height: "100%",
-                    backgroundColor: tint(hue(race.options[b], b)),
+                    borderRadius: 999,
+                    backgroundColor: color,
                   }),
                 ],
           ),
-        ]),
-    h(
-      {
-        display: "flex",
-        alignItems: "center",
-        gap: 16,
-        fontSize: 20,
-        color: MUTED,
-      },
-      summary.winner != null || (isCounting && summary.counted != null)
-        ? [
+        ],
+      ),
+    );
+  }
+  if (found.hidden > 0) {
+    rows.push(
+      h(
+        {
+          display: "flex",
+          paddingLeft: 19,
+          paddingTop: 8,
+          fontSize: 17,
+          color: MUTED,
+        },
+        found.hidden === 1
+          ? m.night_og_seats_more_one()
+          : m.night_og_seats_more({ count: count(found.hidden) }),
+      ),
+    );
+  }
+  return h(
+    {
+      display: "flex",
+      flexDirection: "column",
+      width,
+      borderTop: `2px solid ${INK}`,
+    },
+    rows,
+  );
+}
+
+function readout(found: Results, width: number) {
+  const [first, second] = found.rows;
+  const gap =
+    found.isWaiting || found.seats > 1 || first == null || second == null
+      ? null
+      : {
+          option: first.option,
+          color: hue(first.option, first.index),
+          votes: first.votes - second.votes,
+          margin: apart(first.share, second.share, found.digits),
+        };
+  const shareIn =
+    found.now.isFinal && found.counted === 1 ? 1 : (found.counted ?? null);
+  return h(
+    {
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+      width,
+      paddingBottom: 12,
+    },
+    [
+      gap == null
+        ? h({ display: "flex" })
+        : h({ display: "flex", alignItems: "baseline", gap: 12 }, [
             h(
-              { display: "flex", color: INK, fontWeight: 600 },
-              m.night_counted(),
+              {
+                display: "flex",
+                fontSize: 36,
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: "-0.02em",
+                color: gap.votes > 0 ? gap.color : INK,
+              },
+              gap.votes > 0
+                ? `${surname(gap.option)} +${lead(gap.margin, found.digits)}`
+                : m.outcome_tied(),
             ),
-            meter(summary.winner != null ? 1 : summary.counted),
-            h(
-              { display: "flex" },
-              percent(summary.winner != null ? 1 : (summary.counted ?? 0), 0),
-            ),
-            ...(chance == null || summary.winner != null
-              ? []
-              : [
+            ...(gap.votes > 0
+              ? [
                   h(
-                    {
-                      display: "flex",
-                      marginLeft: 8,
-                      paddingLeft: 16,
-                      borderLeft: `1px solid ${RULE}`,
-                      color: INK,
-                      fontWeight: 600,
-                    },
-                    chance,
+                    { display: "flex", fontSize: 18, color: MUTED },
+                    m.night_votes({ count: count(gap.votes) }),
                   ),
-                ]),
-          ]
-        : isCounting
-          ? []
-          : [
-              h(
-                { display: "flex", color: INK, fontWeight: 600 },
-                isSilent ? m.night_unopposed_title() : m.night_counted_none(),
-              ),
-              ...(baseline == null
+                ]
+              : []),
+          ]),
+      h(
+        {
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          fontSize: 18,
+          fontWeight: 600,
+        },
+        [
+          ...(shareIn == null || found.isWaiting
+            ? []
+            : [meter(shareIn, INK, 150)]),
+          found.isWaiting
+            ? m.night_counted_none()
+            : shareIn == null
+              ? m.night_votes({ count: count(found.now.total) })
+              : m.night_counted_expected({
+                  share: percent(
+                    Math.min(shareIn === 1 ? 1 : 0.99, shareIn),
+                    0,
+                  ),
+                }),
+        ],
+      ),
+    ],
+  );
+}
+
+function callBand(
+  race: LiveRace,
+  found: Results,
+  band: Band,
+  at: string | null,
+  width: number,
+) {
+  const fill = bandFill(band, race.options);
+  const ink = inkOn(fill);
+  const called = found.rows.filter((row) => row.isCalled);
+  const isSingle = called.length === 1;
+  const only = called[0];
+  return h(
+    {
+      display: "flex",
+      flexDirection: "column",
+      gap: 10,
+      width,
+      padding: "16px 22px",
+      backgroundColor: fill,
+      color: ink,
+    },
+    [
+      h({ display: "flex", alignItems: "center", gap: 14, fontSize: 16 }, [
+        badge(band, race.isMeasure === true, ink),
+        ...(band.isProjected
+          ? [
+              line(m.night_band_called({ time: stamp(at) }), {
+                maxWidth: width - 260,
+                color: blend(ink, fill, 0.76),
+              }),
+            ]
+          : []),
+      ]),
+      isSingle && only != null
+        ? h(
+            {
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+            },
+            [
+              h({ display: "flex", alignItems: "baseline", gap: 14 }, [
+                line(only.option.label, {
+                  maxWidth: width - 330,
+                  fontSize: 34,
+                  fontWeight: 800,
+                  letterSpacing: "-0.02em",
+                }),
+                ...(only.option.party == null
+                  ? []
+                  : [
+                      line(only.option.party.name, {
+                        maxWidth: 220,
+                        fontSize: 18,
+                        color: blend(ink, fill, 0.76),
+                      }),
+                    ]),
+              ]),
+              ...(found.isWaiting
                 ? []
                 : [
                     h(
                       {
                         display: "flex",
-                        paddingLeft: 16,
-                        borderLeft: `1px solid ${RULE}`,
+                        fontSize: 34,
+                        fontWeight: 800,
+                        letterSpacing: "-0.02em",
                       },
-                      baseline,
+                      percent(only.share, found.digits),
                     ),
                   ]),
             ],
-    ),
-  ]);
+          )
+        : h(
+            { display: "flex", flexWrap: "wrap", gap: "4px 22px" },
+            called.map((row) =>
+              line(row.option.label, {
+                maxWidth: width - 40,
+                fontSize: 22,
+                fontWeight: 800,
+              }),
+            ),
+          ),
+    ],
+  );
 }
 
-async function raceMap(summary: Summary, date: string) {
+async function raceMap(summary: Summary, date: string, size: number) {
   const { race } = summary;
   const reported = new Set(race.counts.map((entry) => entry.unitId));
   const scheme =
@@ -1053,7 +706,6 @@ async function raceMap(summary: Summary, date: string) {
   }
   const rows = [...standing(race, { at: null, isFinal: true }).units.values()];
   const isCounting = rows.some((row) => row.leader != null);
-  const [a, b] = pair(race);
   const fills = new Map<string, string>();
   for (const row of rows) {
     const areaId = row.unit.areaId;
@@ -1065,16 +717,7 @@ async function raceMap(summary: Summary, date: string) {
         areaId,
         mix(
           hue(race.options[row.leader], row.leader),
-          0.3 + 0.7 * Math.min(1, row.margin / 0.4),
-        ),
-      );
-    } else if (!isCounting && row.baseSigned != null) {
-      const index = row.baseSigned >= 0 ? a : b;
-      fills.set(
-        areaId,
-        mix(
-          hue(race.options[index], index),
-          0.14 + 0.62 * Math.min(1, Math.abs(row.baseSigned) / 0.5),
+          0.26 + 0.74 * Math.min(1, row.margin / 0.45),
         ),
       );
     }
@@ -1089,182 +732,1223 @@ async function raceMap(summary: Summary, date: string) {
     "</svg>",
   ].join("");
   const fit = Math.min(
-    400 / (drawn.width + 2 * stroke),
-    390 / (drawn.height + 2 * stroke),
+    size / (drawn.width + 2 * stroke),
+    size / (drawn.height + 2 * stroke),
   );
+  return picture(
+    svg,
+    Math.round((drawn.width + 2 * stroke) * fit),
+    Math.round((drawn.height + 2 * stroke) * fit),
+  );
+}
+
+function heldOf(entry: Entry | null) {
+  if (entry == null) {
+    return { held: null, flip: null };
+  }
+  const pick = entry.summary.settled ?? entry.summary.leader;
+  const found = entry.shift;
+  return {
+    held:
+      entry.held == null
+        ? null
+        : { short: entry.held.short, color: entry.held.color },
+    flip:
+      found == null || found.flip === "held" || pick == null
+        ? null
+        : {
+            flip: found.flip,
+            to: { short: pick.party?.short ?? "", color: hue(pick) },
+          },
+  };
+}
+
+async function entryFor(election: LiveElection, slug: string) {
+  const state = election.slug.split("/").slice(0, 3).join("/");
+  const ballot = await liveBallot(state).catch(() => null);
+  if (ballot == null) {
+    return { ballot: null, entry: null };
+  }
+  const found = ballot.contests.find((row) => row.contest.slug === slug);
+  if (found == null) {
+    return { ballot, entry: null };
+  }
+  const [entry] = entries({
+    contests: [found.contest],
+    election,
+    estimates: {},
+    parties: ballot.parties,
+    families: ballot.families,
+    state: ballot.state,
+    tier: found.tier,
+  });
+  return { ballot, entry: entry ?? null };
+}
+
+async function raceCard(
+  election: LiveElection,
+  target: LiveRace,
+  summary: Summary,
+  time: number,
+) {
+  const closes = closing(election, target);
+  const band = bandOf(summary);
+  const isMeasure = target.isMeasure === true;
+  const isPartisan = target.options.some(
+    (option) => option.party != null && option.isAnswer !== true,
+  );
+  const map = await raceMap(summary, election.date, 360);
+  const width = map == null ? INNER : 710;
+  const { entry } = await entryFor(election, target.slug);
+  const { held, flip } = heldOf(entry);
+  const title = target.title;
+  const size = sizeFor(title, width) - (band == null ? 0 : 6);
+  const limit = band == null ? 4 : 3;
+  const found = results(target, summary, band, limit);
+  const chips = [
+    ...(isMeasure ? [] : [seatChip(held, false)]),
+    ...(flip == null ? [] : [flipChip(held, flip.to, flip.flip)]),
+  ].filter((node) => node != null);
+  const status: Status =
+    target.certified != null
+      ? "certified"
+      : summary.total === 0 && time < closes
+        ? "before"
+        : "live";
+  const left = h(
+    {
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "space-between",
+      width,
+    },
+    [
+      h({ display: "flex", flexDirection: "column", width }, [
+        ...(chips.length === 0
+          ? []
+          : [h({ display: "flex", gap: 10, marginBottom: 12 }, chips)]),
+        heading(title, size, width),
+        ...(band == null || band.isUnopposed
+          ? [headline(describe(summary, closes, time, dated), width)]
+          : []),
+      ]),
+      h({ display: "flex", flexDirection: "column", width, paddingTop: 20 }, [
+        ...(band == null
+          ? []
+          : [
+              h({ display: "flex", marginBottom: 14 }, [
+                callBand(target, found, band, summary.projectedAt, width),
+              ]),
+            ]),
+        readout(found, width),
+        list(found, width, isPartisan),
+      ]),
+    ],
+  );
+  const body = h(
+    {
+      display: "flex",
+      justifyContent: "space-between",
+      width: INNER,
+      paddingTop: 26,
+    },
+    [
+      left,
+      ...(map == null
+        ? []
+        : [
+            h(
+              {
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                width: INNER - width - 36,
+              },
+              [
+                map,
+                h(
+                  {
+                    display: "flex",
+                    marginTop: 12,
+                    fontSize: 17,
+                    color: MUTED,
+                  },
+                  found.isWaiting ? m.night_counted_none() : m.night_map_lead(),
+                ),
+              ],
+            ),
+          ]),
+    ],
+  );
+  return {
+    status,
+    png: await render(
+      header(status, [
+        election.title,
+        election.newest == null
+          ? null
+          : m.night_updated({ time: dated(election.newest) }),
+      ]),
+      body,
+    ),
+  };
+}
+
+function ticket(entry: Entry, width: number) {
+  const { summary } = entry;
+  const race = summary.race;
+  const band = bandOf(summary);
+  const fill = band == null ? null : bandFill(band, race.options);
+  const ink = fill == null ? INK : inkOn(fill);
+  const soft = fill == null ? MUTED : blend(ink, fill, 0.76);
+  const found = results(race, summary, band, 2);
+  const { held, flip } = heldOf(entry);
+  const chips = [
+    ...(flip == null ? [] : [flipChip(held, flip.to, flip.flip)]),
+    seatChip(held, fill != null),
+  ].filter((node) => node != null);
+  const scale = Math.max(0.01, ...found.rows.map((row) => row.share));
   return h(
     {
       display: "flex",
       flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      width: 420,
-      flexGrow: 1,
+      gap: 18,
+      width,
+      padding: "22px 26px",
+      backgroundColor: fill ?? FILL,
+      color: ink,
     },
     [
-      picture(
-        svg,
-        Math.round((drawn.width + 2 * stroke) * fit),
-        Math.round((drawn.height + 2 * stroke) * fit),
+      h(
+        {
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        },
+        [
+          line(entry.contest.title, {
+            maxWidth: width - 260,
+            fontSize: 28,
+            fontWeight: 800,
+            letterSpacing: "-0.015em",
+          }),
+          h({ display: "flex", gap: 8 }, chips),
+        ],
+      ),
+      ...(band == null
+        ? []
+        : [
+            h({ display: "flex", alignItems: "center", gap: 12 }, [
+              badge(band, race.isMeasure === true, ink),
+              ...(band.isProjected
+                ? [
+                    line(
+                      m.night_card_projected({
+                        time: stamp(summary.projectedAt),
+                      }),
+                      { maxWidth: width - 260, fontSize: 16, color: soft },
+                    ),
+                  ]
+                : []),
+            ]),
+          ]),
+      h(
+        {
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          flexGrow: 1,
+          gap: 26,
+        },
+        found.shown.map((row) => {
+          const isDecided = row.isCalled;
+          const isFaded = band != null && !isDecided;
+          const color =
+            band == null
+              ? hue(row.option, row.index)
+              : isDecided
+                ? ink
+                : blend(ink, fill ?? PAPER, 0.34);
+          return h({ display: "flex", flexDirection: "column", gap: 10 }, [
+            h(
+              {
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "space-between",
+                gap: 16,
+              },
+              [
+                h({ display: "flex", alignItems: "flex-start", gap: 12 }, [
+                  h({
+                    marginTop: 12,
+                    width: 14,
+                    height: 14,
+                    borderRadius: 999,
+                    backgroundColor: color,
+                  }),
+                  h({ display: "flex", flexDirection: "column", gap: 2 }, [
+                    line(row.option.label, {
+                      maxWidth: width - 220,
+                      fontSize: 30,
+                      fontWeight: isDecided || band == null ? 800 : 600,
+                      letterSpacing: "-0.01em",
+                      color: isFaded ? soft : ink,
+                    }),
+                    ...(row.option.party == null
+                      ? []
+                      : [
+                          line(row.option.party.short, {
+                            maxWidth: width - 220,
+                            fontSize: 18,
+                            color: soft,
+                          }),
+                        ]),
+                  ]),
+                ]),
+                found.isWaiting
+                  ? h({ display: "flex", fontSize: 26, color: soft }, "–")
+                  : h(
+                      {
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "flex-end",
+                        gap: 2,
+                      },
+                      [
+                        h(
+                          {
+                            display: "flex",
+                            fontSize: 38,
+                            fontWeight: 800,
+                            letterSpacing: "-0.01em",
+                            color: isFaded ? soft : ink,
+                          },
+                          percent(row.share, found.digits),
+                        ),
+                        h(
+                          { display: "flex", fontSize: 17, color: soft },
+                          count(row.votes),
+                        ),
+                      ],
+                    ),
+              ],
+            ),
+            h(
+              {
+                display: "flex",
+                height: 10,
+                borderRadius: 2,
+                backgroundColor: fill == null ? PAPER : blend(ink, fill, 0.16),
+                overflow: "hidden",
+              },
+              found.isWaiting
+                ? []
+                : [
+                    h({
+                      width: `${(row.share / Math.max(scale, 1)) * 100}%`,
+                      height: "100%",
+                      backgroundColor: color,
+                    }),
+                  ],
+            ),
+          ]);
+        }),
       ),
       h(
-        { display: "flex", marginTop: 12, fontSize: 18, color: MUTED },
-        isCounting ? m.night_map_lead() : m.night_table_base(),
+        { display: "flex", fontSize: 17, color: soft },
+        summary.counted == null
+          ? entry.isUnopposed
+            ? m.night_state_unopposed()
+            : summary.later == null
+              ? m.night_nation_waiting()
+              : m.night_later()
+          : m.night_tip_counted({ share: percent(summary.counted, 0) }),
       ),
     ],
   );
 }
 
-async function card(path: string, bucket: number) {
+async function stateCard(
+  election: LiveElection,
+  summaries: Array<Summary>,
+  time: number,
+) {
+  const ballot = await liveBallot(election.slug).catch(() => null);
+  const estimates = Object.fromEntries(
+    summaries.flatMap((summary) =>
+      summary.estimate == null ? [] : [[summary.race.id, summary.estimate]],
+    ),
+  );
+  const listed =
+    ballot == null
+      ? []
+      : entries({
+          contests: ballot.contests.map((row) => row.contest),
+          election,
+          estimates,
+          parties: ballot.parties,
+          families: ballot.families,
+          state: ballot.state,
+          tier: null,
+        });
+  const tiers = new Map(
+    ballot?.contests.map((row) => [row.contest.slug, row.tier]),
+  );
+  const top = listed
+    .filter((entry) => {
+      const tier = tiers.get(entry.contest.slug);
+      return tier === "senate" || tier === "governor";
+    })
+    .toSorted(
+      (a, b) =>
+        Number(tiers.get(a.contest.slug) === "governor") -
+        Number(tiers.get(b.contest.slug) === "governor"),
+    )
+    .slice(0, 2);
+  const counting = listed.filter((entry) => entry.summary.total > 0).length;
+  const contested =
+    listed.length - listed.filter((entry) => isUncounted(entry.summary)).length;
+  const changing = swing(listed.map((entry) => entry.shift));
+  const opens = Math.min(
+    ...election.pollClose.map((entry) => Date.parse(entry.at)),
+  );
+  const status: Status = election.isCertified
+    ? "certified"
+    : counting === 0 && time < opens
+      ? "before"
+      : "live";
+  const name = ballot?.name ?? election.title;
+  const stats = [
+    stat(
+      m.night_state_ballot(),
+      count(listed.length + (ballot?.locals.total ?? 0)),
+      null,
+    ),
+    status === "before"
+      ? stat(m.night_state_polls(), dated(opens), null)
+      : stat(
+          m.night_nation_counting(),
+          count(counting),
+          `/ ${count(contested)}`,
+        ),
+    ...(status === "before"
+      ? []
+      : [stat(m.night_kpi_flips(), count(changing.flipped), null)]),
+  ];
+  const cardWidth = top.length > 1 ? Math.floor((INNER - 2) / 2) : INNER;
+  const body = h(
+    { display: "flex", flexDirection: "column", width: INNER, paddingTop: 14 },
+    [
+      h(
+        {
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          width: INNER,
+        },
+        [
+          heading(name, name.length > 22 ? 56 : 76, 640),
+          h({ display: "flex", gap: 44 }, stats),
+        ],
+      ),
+      h(
+        { display: "flex", flexGrow: 1, gap: 2, width: INNER, marginTop: 24 },
+        top.map((entry) => ticket(entry, cardWidth)),
+      ),
+    ],
+  );
+  return {
+    status,
+    png: await render(
+      header(status, [
+        election.title,
+        election.newest == null
+          ? null
+          : m.night_updated({ time: dated(election.newest) }),
+      ]),
+      body,
+    ),
+  };
+}
+
+function stat(label: string, value: string, rest: string | null) {
+  return h({ display: "flex", flexDirection: "column", gap: 2 }, [
+    h({ display: "flex", fontSize: 16, color: MUTED }, label),
+    h({ display: "flex", alignItems: "baseline", gap: 4 }, [
+      h(
+        { display: "flex", fontSize: 34, fontWeight: 800, lineHeight: 1 },
+        value,
+      ),
+      ...(rest == null
+        ? []
+        : [
+            h(
+              { display: "flex", fontSize: 20, fontWeight: 600, color: MUTED },
+              rest,
+            ),
+          ]),
+    ]),
+  ]);
+}
+
+type Look = { fill: string; stripe: string | null; ring: string | null };
+
+function painter(pairing: [Family, Family], colors: [string, string]) {
+  const tint = (id: string | null) => {
+    if (id == null) {
+      return WAITING;
+    }
+    if (id === pairing[0].id) {
+      return colors[0];
+    }
+    return id === pairing[1].id ? colors[1] : OTHER;
+  };
+  const shade = (entry: Seat) => {
+    if (isSettled(entry.rating)) {
+      return tint(entry.side);
+    }
+    if (entry.rating === "later") {
+      return LATER;
+    }
+    if (entry.rating === "waiting" || entry.side == null) {
+      return WAITING;
+    }
+    if (entry.rating === "counting") {
+      return mix(tint(entry.side), 0.28);
+    }
+    return mix(tint(entry.side), SHARES[entry.rating]);
+  };
+  return (entry: Seat): Look => {
+    const found = entry.shift;
+    const ring =
+      entry.ally == null
+        ? null
+        : entry.side === pairing[0].id
+          ? colors[0]
+          : entry.side === pairing[1].id
+            ? colors[1]
+            : OTHER;
+    if (found == null || found.flip === "held") {
+      return { fill: shade(entry), stripe: null, ring };
+    }
+    const look = hatch(tint(found.to), found.flip === "flipped");
+    return { fill: look.fill, stripe: look.stripe, ring };
+  };
+}
+
+function waffle(
+  view: ChamberView,
+  pairing: [Family, Family],
+  colors: [string, string],
+  look: (entry: Seat) => Look,
+  width: number,
+) {
+  type Cell = {
+    fill: string;
+    stripe: string | null;
+    ring: string | null;
+    pip: boolean;
+  };
+  const cells: Array<Cell> = [];
+  const hold = (amount: number, color: string, isAlly: boolean) => {
+    for (let index = 0; index < amount; index += 1) {
+      cells.push(
+        isAlly
+          ? { fill: ALLY, stripe: null, ring: color, pip: false }
+          : { fill: mix(color, 0.18), stripe: null, ring: null, pip: false },
+      );
+    }
+  };
+  const sides = [
+    { key: "left" as const, color: colors[0] },
+    { key: "right" as const, color: colors[1] },
+  ];
+  const own = sides.map(({ key }) => {
+    let rest = view.tallies[key].holdover;
+    for (const bloc of allied(view.blocs, key)) {
+      rest -= bloc.tally.holdover;
+    }
+    return rest;
+  });
+  hold(own[0] ?? 0, colors[0], false);
+  for (const bloc of allied(view.blocs, "left")) {
+    hold(bloc.tally.holdover, colors[0], true);
+  }
+  const race = (entry: Seat) => {
+    const found = look(entry);
+    cells.push({ ...found, pip: entry.rating === "projected" });
+  };
+  for (const entry of view.order) {
+    if (entry.lean >= 0) {
+      race(entry);
+    }
+  }
+  hold(view.tallies.other.holdover, OTHER, false);
+  for (const entry of view.order) {
+    if (entry.lean < 0) {
+      race(entry);
+    }
+  }
+  for (const bloc of allied(view.blocs, "right").toReversed()) {
+    hold(bloc.tally.holdover, colors[1], true);
+  }
+  hold(own[1] ?? 0, colors[1], false);
+  const lines = view.size > 200 ? 5 : view.size > 60 ? 2 : 1;
+  const columns = Math.ceil(cells.length / lines);
+  const gap = 1;
+  const cell = (width - gap * (columns - 1)) / columns;
+  const tall = view.size > 200 ? 13 : 18;
+  const height = lines * tall + (lines - 1) * gap;
+  const stripes = new Map<string, string>();
+  const parts: Array<string> = [];
+  for (const [index, entry] of cells.entries()) {
+    const x = Math.floor(index / lines) * (cell + gap);
+    const y = (index % lines) * (tall + gap);
+    parts.push(
+      `<rect x="${x}" y="${y}" width="${cell}" height="${tall}" rx="0.6" fill="${entry.fill}"/>`,
+    );
+    if (entry.stripe != null) {
+      let id = stripes.get(entry.stripe);
+      if (id == null) {
+        id = `s${stripes.size}`;
+        stripes.set(entry.stripe, id);
+      }
+      parts.push(
+        `<rect x="${x}" y="${y}" width="${cell}" height="${tall}" fill="url(#${id})"/>`,
+      );
+    }
+    if (entry.ring != null) {
+      parts.push(
+        `<rect x="${x + 0.6}" y="${y + 0.6}" width="${Math.max(0, cell - 1.2)}" height="${tall - 1.2}" fill="none" stroke="${entry.ring}" stroke-width="1.2"/>`,
+      );
+    }
+    if (entry.pip) {
+      parts.push(
+        `<circle cx="${x + cell / 2}" cy="${y + tall / 2}" r="${Math.min(2, cell / 2 - 0.4)}" fill="${inkOn(entry.fill)}"/>`,
+      );
+    }
+  }
+  const defs = [...stripes].map(
+    ([color, id]) =>
+      `<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.5" height="4" fill="${color}"/></pattern>`,
+  );
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -5 ${width} ${height + 10}">`,
+    `<defs>${defs.join("")}</defs>`,
+    ...parts,
+    `<rect x="${width / 2 - 1}" y="-5" width="2" height="${height + 10}" fill="${INK}"/>`,
+    "</svg>",
+  ].join("");
+  return picture(svg, width, height + 10);
+}
+
+function legend(
+  view: ChamberView,
+  pairing: [Family, Family],
+  colors: [string, string],
+  width: number,
+) {
+  const rows: Array<{
+    name: string;
+    color: string;
+    isAllied: boolean;
+    text: string;
+    net: number | null;
+  }> = [];
+  for (const [index, key] of (["left", "right"] as const).entries()) {
+    const family = pairing[index];
+    if (family == null) {
+      continue;
+    }
+    const color = colors[index] ?? OTHER;
+    const own = view.blocs.find((bloc) => bloc.side === key && !bloc.isAllied);
+    const tally = { ...view.tallies[key] };
+    for (const bloc of allied(view.blocs, key)) {
+      for (const field of [
+        "won",
+        "projected",
+        "unopposed",
+        "ahead",
+        "holdover",
+      ] as const) {
+        tally[field] -= bloc.tally[field];
+      }
+    }
+    rows.push({
+      name: own?.label ?? family.name,
+      color,
+      isAllied: false,
+      text: breakdown(tally),
+      net: tally.gains - tally.losses,
+    });
+    for (const bloc of allied(view.blocs, key)) {
+      rows.push({
+        name: blocName(bloc, family),
+        color,
+        isAllied: true,
+        text: breakdown(bloc.tally),
+        net: null,
+      });
+    }
+  }
+  if (seatsOf(view.tallies.other) > 0) {
+    rows.push({
+      name: m.night_chamber_others(),
+      color: OTHER,
+      isAllied: false,
+      text: breakdown(view.tallies.other),
+      net: view.tallies.other.gains - view.tallies.other.losses,
+    });
+  }
+  return h(
+    { display: "flex", flexDirection: "column", gap: 6, width },
+    rows.map((row) =>
+      h({ display: "flex", alignItems: "flex-start", gap: 9 }, [
+        h({
+          width: 10,
+          height: 10,
+          marginTop: 5,
+          borderRadius: 999,
+          backgroundColor: row.isAllied ? ALLY : row.color,
+          border: row.isAllied ? `1.5px solid ${row.color}` : "none",
+        }),
+        h({ display: "flex", flexDirection: "column", flexGrow: 1, width: 0 }, [
+          line(row.name, { fontSize: 16, fontWeight: 600 }),
+          line(row.text, { fontSize: 15, color: MUTED }),
+        ]),
+        h(
+          {
+            display: "flex",
+            fontSize: 17,
+            fontWeight: 800,
+            color: row.net === 0 ? MUTED : INK,
+          },
+          row.net == null ? "" : signed(row.net),
+        ),
+      ]),
+    ),
+  );
+}
+
+function signed(value: number) {
+  return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0";
+}
+
+function cardFrame(
+  title: string,
+  aside: string,
+  width: number,
+  children: Array<Node>,
+) {
+  return h(
+    {
+      display: "flex",
+      flexDirection: "column",
+      gap: 14,
+      width,
+      padding: "18px 22px 0",
+      backgroundColor: PAPER,
+    },
+    [
+      h(
+        {
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+        },
+        [
+          h({ display: "flex", fontSize: 26, fontWeight: 800 }, title),
+          h({ display: "flex", fontSize: 16, color: MUTED }, aside),
+        ],
+      ),
+      ...children,
+    ],
+  );
+}
+
+function flipped(
+  view: ChamberView,
+  pairing: [Family, Family],
+  colors: [string, string],
+) {
+  const changing = swing(view.order.map((entry) => entry.shift));
+  const gained = (family: Family) =>
+    changing.parties.find((party) => party.id === family.id)?.flipped ?? 0;
+  if (gained(pairing[0]) + gained(pairing[1]) === 0) {
+    return [];
+  }
+  return [
+    h(
+      {
+        display: "flex",
+        justifyContent: "space-between",
+        marginTop: -6,
+        fontSize: 16,
+        fontWeight: 600,
+      },
+      pairing.map((family, index) =>
+        h(
+          { display: "flex", color: colors[index] ?? INK },
+          gained(family) > 0
+            ? m.night_chamber_side_flipped({ count: gained(family) })
+            : "",
+        ),
+      ),
+    ),
+  ];
+}
+
+function chamberCard(
+  view: ChamberView,
+  pairing: [Family, Family],
+  colors: [string, string],
+  title: string,
+  width: number,
+  look: (entry: Seat) => Look,
+) {
+  const inner = width - 44;
+  const heads = (["left", "right"] as const).map((key, index) => {
+    const family = pairing[index];
+    return {
+      label:
+        allied(view.blocs, key).length > 0
+          ? m.night_chamber_caucus({ party: family?.short ?? "" })
+          : (family?.short ?? ""),
+      note: caucusNote(view.blocs, key),
+      seats: seatsOf(view.tallies[key]),
+      color: colors[index] ?? INK,
+    };
+  });
+  const tossups = view.order.filter(
+    (entry) => lane(entry, pairing) === "tossup",
+  ).length;
+  const middle = [
+    { count: tossups, text: m.night_ladder_tossup() },
+    { count: view.waiting, text: m.night_nation_waiting() },
+  ].filter((entry) => entry.count > 0);
+  const figure = (entry: (typeof heads)[number], isEnd: boolean) =>
+    h(
+      {
+        display: "flex",
+        flexDirection: "column",
+        alignItems: isEnd ? "flex-end" : "flex-start",
+        minWidth: inner * 0.3,
+      },
+      [
+        h(
+          {
+            display: "flex",
+            fontSize: 16,
+            fontWeight: 600,
+            color: entry.color,
+            whiteSpace: "nowrap",
+          },
+          entry.label,
+        ),
+        h(
+          {
+            display: "flex",
+            fontSize: 58,
+            fontWeight: 800,
+            lineHeight: 1,
+            letterSpacing: "-0.02em",
+            color: entry.color,
+          },
+          count(entry.seats),
+        ),
+        ...(entry.note == null
+          ? []
+          : [
+              line(entry.note, {
+                maxWidth: inner * 0.62,
+                marginTop: 4,
+                fontSize: 15,
+                color: MUTED,
+              }),
+            ]),
+      ],
+    );
+  const [leftHead, rightHead] = heads;
+  return cardFrame(
+    title,
+    m.night_chamber_majority({ count: view.majority }),
+    width,
+    [
+      h(
+        {
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+        },
+        [
+          ...(leftHead == null ? [] : [figure(leftHead, false)]),
+          h(
+            {
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              alignSelf: "center",
+              gap: 4,
+            },
+            middle
+              .slice(0, 2)
+              .map((entry, index) =>
+                h(
+                  {
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                  },
+                  [
+                    h(
+                      {
+                        display: "flex",
+                        fontSize: index === 0 ? 24 : 18,
+                        fontWeight: 600,
+                        lineHeight: 1,
+                      },
+                      count(entry.count),
+                    ),
+                    h(
+                      { display: "flex", fontSize: 14, color: MUTED },
+                      entry.text,
+                    ),
+                  ],
+                ),
+              ),
+          ),
+          ...(rightHead == null ? [] : [figure(rightHead, true)]),
+        ],
+      ),
+      waffle(view, pairing, colors, look, inner),
+      ...flipped(view, pairing, colors),
+      legend(view, pairing, colors, inner),
+    ],
+  );
+}
+
+function governorCard(
+  view: ChamberView,
+  pairing: [Family, Family],
+  colors: [string, string],
+  width: number,
+  look: (entry: Seat) => Look,
+) {
+  const inner = width - 44;
+  const columns = 9;
+  const gap = 4;
+  const tile = (inner - gap * (columns - 1)) / columns;
+  const tiles = view.order.map((entry) => {
+    const found = look(entry);
+    const isStrong =
+      ["won", "projected", "unopposed", "solid", "likely"].includes(
+        entry.rating,
+      ) &&
+      entry.side != null &&
+      entry.shift?.flip !== "leading";
+    return h(
+      {
+        display: "flex",
+        position: "relative",
+        alignItems: "center",
+        justifyContent: "center",
+        width: tile,
+        height: 30,
+        borderRadius: 3,
+        backgroundColor: found.fill,
+        backgroundImage:
+          found.stripe == null
+            ? "none"
+            : `repeating-linear-gradient(135deg, ${found.stripe} 0px, ${found.stripe} 1.5px, transparent 1.5px, transparent 4px)`,
+        fontSize: 14,
+        fontWeight: 600,
+        letterSpacing: "0.03em",
+        color: isStrong ? PAPER : INK,
+      },
+      [
+        entry.summary.race.state.toUpperCase(),
+        ...(entry.rating === "projected"
+          ? [
+              h({
+                position: "absolute",
+                top: 4,
+                right: 4,
+                width: 4,
+                height: 4,
+                borderRadius: 999,
+                backgroundColor: inkOn(found.fill),
+              }),
+            ]
+          : []),
+      ],
+    );
+  });
+  const rows = (["left", "right"] as const).map((key, index) => ({
+    name: pairing[index]?.name ?? "",
+    color: colors[index] ?? OTHER,
+    tally: view.tallies[key],
+  }));
+  return cardFrame(
+    m.night_nation_governors(),
+    m.night_governors_races({ count: view.order.length }),
+    width,
+    [
+      h({ display: "flex", flexWrap: "wrap", gap, width: inner }, tiles),
+      ...flipped(view, pairing, colors),
+      h(
+        { display: "flex", flexDirection: "column", gap: 6, width: inner },
+        rows.map((row) =>
+          h({ display: "flex", alignItems: "flex-start", gap: 9 }, [
+            h({
+              width: 10,
+              height: 10,
+              marginTop: 5,
+              borderRadius: 999,
+              backgroundColor: row.color,
+            }),
+            h(
+              {
+                display: "flex",
+                flexDirection: "column",
+                flexGrow: 1,
+                width: 0,
+              },
+              [
+                line(row.name, { fontSize: 16, fontWeight: 600 }),
+                line(breakdown(row.tally), { fontSize: 15, color: MUTED }),
+              ],
+            ),
+            h(
+              {
+                display: "flex",
+                fontSize: 17,
+                fontWeight: 800,
+                color: row.tally.gains === row.tally.losses ? MUTED : INK,
+              },
+              signed(row.tally.gains - row.tally.losses),
+            ),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+async function nationCard(
+  election: LiveElection,
+  summaries: Array<Summary>,
+  time: number,
+) {
+  const page = await livePage(election.slug, null);
+  const control = page.control;
+  const pairing = sides(control);
+  const opens = Math.min(
+    ...election.pollClose.map((entry) => Date.parse(entry.at)),
+  );
+  const counting = summaries.filter((entry) => entry.total > 0).length;
+  const isBefore = counting === 0 && time < opens;
+  const status: Status = election.isCertified
+    ? "certified"
+    : isBefore
+      ? "before"
+      : "live";
+  const date = new Intl.DateTimeFormat(getLocale(), {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${election.date}T12:00:00Z`));
+  let cards: Array<Node> = [];
+  let flips: Node | null = null;
+  if (control != null && pairing != null) {
+    const colors: [string, string] = [
+      familyColor(pairing[0], control),
+      familyColor(pairing[1], control),
+    ];
+    const look = painter(pairing, colors);
+    const seats = summaries
+      .filter((summary) => summary.race.office !== "other")
+      .map((summary) => seat(summary, control, pairing));
+    const pick = (office: "senate" | "house" | "governor") =>
+      chamber(
+        seats.filter(
+          (entry) =>
+            entry.summary.race.office === office &&
+            STATES.has(entry.summary.race.state),
+        ),
+        office,
+        control,
+        pairing,
+      );
+    const width = Math.floor((INNER + 44 - 2) / 3);
+    cards = [
+      chamberCard(
+        pick("senate"),
+        pairing,
+        colors,
+        m.night_nation_senate(),
+        width,
+        look,
+      ),
+      chamberCard(
+        pick("house"),
+        pairing,
+        colors,
+        m.night_nation_house(),
+        width,
+        look,
+      ),
+      governorCard(pick("governor"), pairing, colors, width, look),
+    ];
+    const changing = swing(seats.map((entry) => entry.shift));
+    const partyOf = (id: string) => {
+      const index = pairing.findIndex((family) => family.id === id);
+      return {
+        short: pairing[index]?.short ?? control.parties[id]?.short ?? id,
+        color: colors[index] ?? OTHER,
+      };
+    };
+    flips = isBefore
+      ? null
+      : h({ display: "flex", flexDirection: "column", gap: 2 }, [
+          h(
+            { display: "flex", fontSize: 16, color: MUTED },
+            m.night_kpi_flips(),
+          ),
+          h({ display: "flex", alignItems: "baseline", gap: 14 }, [
+            h(
+              { display: "flex", fontSize: 34, fontWeight: 800, lineHeight: 1 },
+              count(changing.flipped),
+            ),
+            ...changing.parties.slice(0, 2).map((row) => {
+              const found = partyOf(row.id);
+              return h(
+                {
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 18,
+                  fontWeight: 800,
+                },
+                [
+                  h({
+                    width: 10,
+                    height: 10,
+                    borderRadius: 1,
+                    backgroundColor: found.color,
+                  }),
+                  h(
+                    { display: "flex", color: blend(found.color, INK, 0.8) },
+                    `${found.short}${row.flipped > 0 ? ` +${row.flipped}` : ""}`,
+                  ),
+                ],
+              );
+            }),
+          ]),
+        ]);
+  }
+  const contested = summaries.filter((summary) => !isUncounted(summary)).length;
+  const body = h(
+    {
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "space-between",
+      width: INNER,
+      paddingTop: 18,
+    },
+    [
+      h(
+        {
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          width: INNER,
+        },
+        [
+          h({ display: "flex", flexDirection: "column" }, [
+            heading(m.night_nation_title(), 70, 560),
+            h(
+              {
+                display: "flex",
+                alignItems: "baseline",
+                gap: 14,
+                marginTop: 8,
+              },
+              [
+                h(
+                  { display: "flex", fontSize: 24, fontWeight: 600 },
+                  election.title,
+                ),
+                h({ display: "flex", fontSize: 22, color: MUTED }, date),
+              ],
+            ),
+          ]),
+          h({ display: "flex", gap: 40 }, [
+            isBefore
+              ? stat(m.night_state_polls(), dated(opens), null)
+              : stat(
+                  m.night_nation_counting(),
+                  count(counting),
+                  `/ ${count(contested)}`,
+                ),
+            ...(flips == null ? [] : [flips]),
+          ]),
+        ],
+      ),
+      h(
+        {
+          display: "flex",
+          gap: 1,
+          width: INNER + 44,
+          marginLeft: -22,
+          height: 372,
+          backgroundColor: RULE,
+          borderTop: `1px solid ${RULE}`,
+        },
+        cards,
+      ),
+    ],
+  );
+  return {
+    status,
+    png: await render(
+      header(status, [
+        election.newest == null
+          ? null
+          : m.night_updated({ time: dated(election.newest) }),
+      ]),
+      body,
+    ),
+  };
+}
+
+async function card(path: string, time: number) {
   const first = await night(path);
   const isRace = first.election.slug !== path;
   const { election, estimates } = isRace
     ? await night(first.election.slug)
     : first;
-  const isNation = election.slug.split("/").length === 2;
-  const time = bucket;
-  let status: Status = election.isCertified ? "certified" : "live";
-  let page: Node;
-  if (isNation) {
-    const summaries = election.races.map((entry) =>
-      summarize(entry, estimates[entry.id] ?? null),
-    );
-    const opens = Math.min(
-      ...election.pollClose.map((entry) => Date.parse(entry.at)),
-    );
-    const counting = summaries.filter((entry) => entry.total > 0).length;
-    const isBefore = counting === 0 && time < opens;
-    if (isBefore) {
-      status = "before";
-    }
-    const headline = isBefore
-      ? m.night_og_first({ time: dated(opens) })
-      : m.night_og_races({
-          counting: count(counting),
-          total: count(summaries.filter((entry) => !isUncounted(entry)).length),
-        });
-    const body = await nationBody(
-      election.slug,
-      election.date,
-      summaries,
-      isBefore,
-    );
-    page = h(
-      { display: "flex", justifyContent: "space-between", width: INNER },
-      [
-        h({ display: "flex", flexDirection: "column", width: 500 }, [
-          ...heading(election.title, headline, 500),
-          h(
-            {
-              display: "flex",
-              flexDirection: "column",
-              gap: 22,
-              marginTop: 30,
-            },
-            body?.rows ?? [],
-          ),
-        ]),
-        ...(body?.map == null
-          ? []
-          : [
-              h(
-                {
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-end",
-                  paddingTop: 22,
-                },
-                [body.map],
-              ),
-            ]),
-      ],
-    );
-  } else {
-    const chosen = isRace
-      ? first.election.races[0]
-      : (election.races.find((entry) => entry.office === "senate") ??
-        election.races.find((entry) => entry.office === "governor") ??
-        election.races[0]);
-    const target =
-      election.races.find((entry) => entry.id === chosen?.id) ?? chosen;
-    if (target == null) {
-      error(404);
-    }
-    const summary = summarize(
-      target,
-      estimates[target.id] ?? first.estimates[target.id] ?? null,
-    );
-    const seats = target.seats ?? 1;
-    const isMulti =
-      seats > 1 &&
-      target.isMeasure !== true &&
-      target.options.filter((option) => !option.isWriteIn).length > seats;
-    const closes = closing(election, target);
-    if (target.certified != null) {
-      status = "certified";
-    } else if (summary.total === 0 && time < closes) {
-      status = "before";
-    }
-    const map = await raceMap(summary, election.date);
-    const width = map == null ? INNER : 640;
-    page = h(
-      { display: "flex", justifyContent: "space-between", width: INNER },
-      [
-        h({ display: "flex", flexDirection: "column", width }, [
-          ...heading(
-            target.title,
-            describe(summary, closes, time, dated),
-            width,
-          ),
-          h(
-            {
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "flex-end",
-              flexGrow: 1,
-            },
-            [
-              isMulti
-                ? standingsBody(summary, seats, width)
-                : raceBody(summary, width),
-            ],
-          ),
-        ]),
-        ...(map == null ? [] : [map]),
-      ],
-    );
-  }
-  const svg = await satori(
-    h(
-      {
-        display: "flex",
-        flexDirection: "column",
-        width: WIDTH,
-        height: HEIGHT,
-        boxSizing: "border-box",
-        padding: "36px 52px 44px",
-        backgroundColor: PAPER,
-        fontFamily: "Sofia latin, Sofia latin-ext",
-        color: INK,
-      },
-      [
-        header(
-          status,
-          election.newest,
-          isNation || election.title === path ? "" : election.title,
-        ),
-        h({ display: "flex", flexGrow: 1, width: INNER }, [page]),
-      ],
-    ) as Parameters<typeof satori>[0],
-    { width: WIDTH, height: HEIGHT, fonts: await fonts },
+  const summaries = election.races.map((entry) =>
+    summarize(entry, estimates[entry.id] ?? null),
   );
-  const png = new Resvg(svg, {
-    fitTo: { mode: "width", value: WIDTH * 2 },
-    font: { loadSystemFonts: false },
-  })
-    .render()
-    .asPng();
-  return { png: new Uint8Array(png), status };
+  if (!isRace) {
+    return election.slug.split("/").length === 2
+      ? nationCard(election, summaries, time)
+      : stateCard(election, summaries, time);
+  }
+  const chosen = first.election.races[0];
+  const target =
+    election.races.find((entry) => entry.id === chosen?.id) ?? chosen;
+  if (target == null) {
+    error(404);
+  }
+  const summary = summarize(
+    target,
+    estimates[target.id] ?? first.estimates[target.id] ?? null,
+  );
+  return raceCard(election, target, summary, time);
 }
 
 export const GET: RequestHandler = async ({ params }) => {
@@ -1276,33 +1960,6 @@ export const GET: RequestHandler = async ({ params }) => {
   const now = Date.now();
   const bucket = now - (now % 60_000);
   const key = `${getLocale()}|${path}|${election.newest ?? ""}|${election.isCertified}|${bucket}`;
-  let found = rendered.get(key);
-  if (found == null) {
-    found = card(path, bucket);
-    rendered.set(key, found);
-    found.catch(() => rendered.delete(key));
-    while (rendered.size > KEPT) {
-      const oldest = rendered.keys().next().value;
-      if (oldest == null) {
-        break;
-      }
-      rendered.delete(oldest);
-    }
-  }
-  const { png, status } = await found;
+  const { png, status } = await rendered(key, async () => card(path, bucket));
   return respond(png, status);
 };
-
-function respond(png: Uint8Array, status: Status) {
-  return new Response(new Uint8Array(png), {
-    headers: {
-      "content-type": "image/png",
-      "cache-control":
-        status === "certified"
-          ? "public, max-age=86400"
-          : status === "before"
-            ? "public, max-age=300, stale-while-revalidate=300"
-            : "public, max-age=60, stale-while-revalidate=60",
-    },
-  });
-}
