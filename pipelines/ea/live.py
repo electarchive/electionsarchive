@@ -2,6 +2,7 @@ import contextlib
 import hashlib
 import io
 import json
+import random
 import time
 import tomllib
 import traceback
@@ -437,7 +438,10 @@ def run(poller: str, once: bool = False) -> None:
             for feed, future in list(running.items()):
                 if future.done():
                     del running[feed]
-                    quiet[feed] = quiet.get(feed, 0) + 1 if future.result() == "unchanged" else 0
+                    outcome = future.result()
+                    quiet[feed] = quiet.get(feed, 0) + 1 if outcome == "unchanged" else 0
+                    if outcome == "challenged":
+                        due[feed] = time.monotonic() + random.uniform(60, 120)
             if once:
                 for future in running.values():
                     future.result()
@@ -449,6 +453,10 @@ def attempt(feed: str, adapter: str, params: dict[str, str], client: httpx.Clien
     started = time.monotonic()
     try:
         result = poll(feed, adapter, params, client)
+    except interior_live.Challenged as challenge:
+        result = "challenged"
+        with connect() as conn:
+            record(conn, feed, datetime.now(UTC), None, None, None, "error", str(challenge))
     except Exception:
         result = "failed"
         with connect() as conn:

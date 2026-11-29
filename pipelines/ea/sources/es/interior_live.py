@@ -39,8 +39,14 @@ def scope_url(scope: str, chamber: str, level: int) -> str:
     return f"{BASE}/scope/data/getScopeData/{scope}/{order}/{election}/1/1/{level}"
 
 
+class Challenged(Exception):
+    pass
+
+
 def get(http: httpx.Client, url: str) -> bytes:
     response = http.get(url)
+    if response.headers.get("x-amzn-waf-action") == "challenge":
+        raise Challenged(f"{url} answered HTTP {response.status_code} with an AWS WAF challenge")
     response.raise_for_status()
     content = response.content
     json.loads(content)
