@@ -76,7 +76,7 @@
           {const leader = $derived(district.parties[0])}
           <li
             id="d-{district.code}"
-            class="scroll-mt-20 border-be border-border"
+            class="scroll-mbs-20 border-be border-border"
           >
             <details class="group">
               <summary

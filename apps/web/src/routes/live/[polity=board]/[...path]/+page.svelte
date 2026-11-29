@@ -257,9 +257,7 @@
       </p>
     </section>
 
-    <section
-      class="grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-    >
+    <section class="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div class="grid content-start gap-3">
         <h2 class="heading">{m.tally_parties_title()}</h2>
         <PartyTable
