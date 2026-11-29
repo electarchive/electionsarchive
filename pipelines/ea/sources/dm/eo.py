@@ -1,4 +1,5 @@
-"""Dominica's Electoral Office: every general election and by-election it publishes results for, 1970 to 2026."""
+"""Dominica's Electoral Office: every general election and by-election it publishes results for, 1970 to 2026, and the
+scheduled general election of 2026-12-16."""
 
 import html
 import json
@@ -53,6 +54,8 @@ NOTICES = [
     )
 ]
 JSON_YEARS = ("2014", "2019", "2022")
+UPCOMING = "2026-12-16"
+WRIT_NOTICE = f"{SITE}/news/notice-nomination-day-3"
 INDEX = [PAGE, f"{PAGE}?start=10"]
 UNIT_SCHEME = "dm.polling_station"
 COUNT_SCHEME = "dm.constituency_count"
@@ -113,6 +116,7 @@ def letters(day: str) -> list[str]:
 def fetch() -> None:
     for link in INDEX:
         raw.fetch(SOURCE, link, suffix=".html")
+    raw.fetch(SOURCE, WRIT_NOTICE, suffix=".html")
     for day, (_, level, _) in ELECTIONS.items():
         raw.fetch(SOURCE, page_url(day), suffix=".html")
         if day == PDF_DAY:
@@ -485,13 +489,14 @@ def load(day: str) -> tuple[list[Seat], dict[str, int]]:
 
 
 def packages() -> list[str]:
-    return [f"{SOURCE}/registry", *(f"{SOURCE}/{day}" for day in ELECTIONS)]
+    return [f"{SOURCE}/registry", *(f"{SOURCE}/{day}" for day in ELECTIONS), f"{SOURCE}/{UPCOMING}"]
 
 
 def parse() -> None:
     registry().write()
     for day in ELECTIONS:
         build(day).write()
+    scheduled().write()
 
 
 def emit() -> None:
@@ -819,4 +824,49 @@ def build(day: str) -> Package:
             p.add("declared", result_set_id=finer, option_id=None, measure=INVALID, value=seat.declared_rejected)
         if seat.cast is not None:
             p.add("declared", result_set_id=finer, option_id=None, measure=CAST, value=seat.cast)
+    return p
+
+
+def scheduled() -> Package:
+    seats, _ = load("2022-12-06")
+    p = Package(
+        f"{SOURCE}/{UPCOMING}",
+        SOURCE,
+        f"The Dominican general election of {UPCOMING}, scheduled by the writs of election, with its 21 constituencies",
+        depends=[f"{SOURCE}/registry"],
+    )
+    p.external.add(DOMINICA)
+    p.uses(raw.cached(SOURCE, WRIT_NOTICE))
+    election = key("election", UPCOMING)
+    p.add(
+        "election",
+        id=election,
+        polity_id=DOMINICA,
+        kind="general",
+        date_from=date.fromisoformat(UPCOMING),
+        date_to=date.fromisoformat(UPCOMING),
+        date_precision="day",
+        status="scheduled",
+    )
+    p.name(election, f"{UPCOMING[:4]} Dominican general election", "en", "official")
+    p.add("slug", path=f"dm/{UPCOMING}-general", entity_id=election, is_current=True)
+    if len(seats) != 21:
+        raise ValueError(f"{len(seats)} constituencies, not 21")
+    for seat in sorted(seats, key=lambda s: area_code(s.name)):
+        code = area_code(seat.name)
+        contest = key("contest", UPCOMING, code)
+        p.add(
+            "contest",
+            id=contest,
+            election_id=election,
+            kind="body_seats",
+            body_id=HOUSE,
+            district_area_id=area_id(seat.name),
+            magnitude=1,
+            round_number=1,
+            electoral_system_id=SYSTEM,
+            default_result_kind="counted",
+        )
+        p.name(contest, f"House of Assembly, {area_name(seat.name)}", "en", "official")
+        p.add("slug", path=f"dm/{UPCOMING}-general/{code}", entity_id=contest, is_current=True)
     return p
