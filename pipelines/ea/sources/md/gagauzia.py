@@ -4,6 +4,8 @@
 Two publishers. The Central Electoral Commission of Moldova runs the results portal of the regional elections of 15
 November 2026, whose JSON datasets give each of the 35 single-member districts of the People's Assembly and the
 autonomy-wide count for the Bashkan. Those are preliminary results, compiled from all 67 polling-station protocols.
+The same portal's dataset of the Bashkan runoff of 29 November 2026 is staged as a preliminary count of the protocols
+received so far, with no outcome.
 
 Gagauzia's own Central Electoral Commission published the Bashkan election of 30 April and 14 May 2023 only as scanned
 protocols: its own autonomy-wide protocol and those of the three district electoral councils (Comrat, Ceadîr-Lunga,
@@ -31,7 +33,7 @@ DATA_FILE = Path(__file__).with_name("gagauzia.json")
 
 PORTAL = "https://pvgagauzia.cec.md/rezultate"
 DATASET = "https://pvgagauzia-data.cec.md/datasets/{}/dataset.json"
-ASSEMBLY_2026, BASHKAN_2026 = "20196", "20198"
+ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026 = "20196", "20198", "20201"
 MSK = "https://www.mskgagauzia.md/wp-content/uploads/2023/05"
 MSK_PAGES = {
     1: "https://www.mskgagauzia.md/protokola-i-spets-blanki-vybory-glavy-gagauzii-30-aprelya-2023-goda/",
@@ -42,8 +44,9 @@ DAYS = {
     "2023-04-30": date(2023, 4, 30),
     "2023-05-14": date(2023, 5, 14),
     "2026-11-15": date(2026, 11, 15),
+    "2026-11-29": date(2026, 11, 29),
 }
-EARLIER = {"2023-05-14": ["md.gagauzia/2023-04-30"]}
+EARLIER = {"2023-05-14": ["md.gagauzia/2023-04-30"], "2026-11-29": ["md.gagauzia/2026-11-15"]}
 
 # The three district electoral councils of the Bashkan election, which are Gagauzia's three districts (raioane).
 DISTRICTS = {"1": "Comrat", "2": "Ceadîr-Lunga", "3": "Vulcănești"}
@@ -74,6 +77,13 @@ BASHKAN_METHOD = (
     "supplementary lists, as the portal computes turnout; voters are those who received a ballot. The portal gives no "
     "count of invalid ballots."
 )
+RUNOFF_METHOD = (
+    "Preliminary count from the Central Electoral Commission's results portal for the Bashkan runoff of 29 November "
+    "2026: each candidate's votes in the polling-station protocols the portal had received when it was fetched, "
+    "autonomy-wide. The result set's completeness is the share of the 67 protocols received. Registered voters and "
+    "voters are not stored, because the portal's turnout figures come from the live attendance count, not from the "
+    "protocols."
+)
 SCAN_METHOD = (
     "Read from the scanned protocols that Gagauzia's Central Electoral Commission published: the three district "
     "electoral councils' protocols (Comrat, Ceadîr-Lunga, and Vulcănești) give the values by district, and the "
@@ -103,7 +113,7 @@ def packages() -> list[str]:
 
 
 def fetch() -> None:
-    for election in (ASSEMBLY_2026, BASHKAN_2026):
+    for election in (ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026):
         raw.fetch(SOURCE, dataset_url(election), suffix=".json")
     for count in scans()["rounds"]:
         for protocol in count["protocols"]:
@@ -299,7 +309,15 @@ def _contest(
 
 
 def _result_set(
-    p: Package, name: str, election: str, contest: str, stage: str, source: str, method: str, as_of: datetime | None
+    p: Package,
+    name: str,
+    election: str,
+    contest: str,
+    stage: str,
+    source: str,
+    method: str,
+    as_of: datetime | None,
+    completeness: float = 1.0,
 ) -> str:
     result_set = key("result_set", name)
     p.add(
@@ -312,7 +330,7 @@ def _result_set(
         source_id=source,
         status="active",
         is_default=True,
-        completeness=1.0,
+        completeness=completeness,
         as_of=as_of,
     )
     p.add("note", id=key("note", result_set), entity_id=result_set, kind="methodology", body_md=method, lang="en")
@@ -326,14 +344,18 @@ def build(day: str) -> Package:
         SOURCE,
         f"The Gagauzia elections of {first}"
         + (
-            " by single-member district, from the Central Electoral Commission's results portal"
+            ", the Bashkan runoff, from the Central Electoral Commission's results portal"
+            if day == "2026-11-29"
+            else " by single-member district, from the Central Electoral Commission's results portal"
             if first.year == 2026
             else " by district electoral council, from Gagauzia's Central Electoral Commission's scanned protocols"
         ),
         depends=["md.gagauzia/registry", *EARLIER.get(day, [])],
     )
     p.external.add(MOLDOVA)
-    if first.year == 2026:
+    if day == "2026-11-29":
+        _bashkan_runoff_2026(p, day, first)
+    elif first.year == 2026:
         _assembly_2026(p, day, first)
         _bashkan_2026(p, day, first)
     else:
@@ -346,7 +368,7 @@ def build(day: str) -> Package:
 
 def _candidates_2026(election: str) -> list[dict[str, Any]]:
     data = dataset(election)
-    if election == BASHKAN_2026:
+    if election in (BASHKAN_2026, BASHKAN_RUNOFF_2026):
         return list(data["atLargeCandidates"]["byBallotOrder"])
     return [candidate for district in data["circumscriptii"] for candidate in district["candidates"]]
 
@@ -360,14 +382,19 @@ def _person_name(candidate: dict[str, Any]) -> str:
     return f"{clean(candidate['firstName'])} {clean(candidate['lastName'])}"
 
 
-def _options_2026(p: Package, name: str, contest: str, candidates: list[dict[str, Any]]) -> dict[int, str]:
+def _options_2026(
+    p: Package, name: str, contest: str, candidates: list[dict[str, Any]], known: dict[int, str] | None = None
+) -> dict[int, str]:
     options: dict[int, str] = {}
     for candidate in sorted(candidates, key=lambda c: c["ballotOrder"]):
         position = int(candidate["ballotOrder"])
-        person = key("person", "cec", candidate["id"])
         label = _person_name(candidate)
-        p.add("person", id=person, gender={"M": "male", "F": "female"}.get(candidate["gender"]))
-        p.name(person, label, "ro", "official")
+        if known is None:
+            person = key("person", "cec", candidate["id"])
+            p.add("person", id=person, gender={"M": "male", "F": "female"}.get(candidate["gender"]))
+            p.name(person, label, "ro", "official")
+        else:
+            person = known[candidate["id"]]
         option = options[candidate["id"]] = key("option", name, position)
         independent = bool(candidate["isIndependent"])
         p.add(
@@ -524,13 +551,63 @@ def _bashkan_2026(p: Package, day: str, first: date) -> None:
     _pending(p, result_set)
 
 
-def _pending(p: Package, result_set: str) -> None:
+def _bashkan_runoff_2026(p: Package, day: str, first: date) -> None:
+    p.artifact(raw.cached(SOURCE, dataset_url(BASHKAN_RUNOFF_2026)), CEC_SOURCE)
+    data = dataset(BASHKAN_RUNOFF_2026)
+    election = _election(
+        p,
+        f"bashkan{day}",
+        first,
+        "runoff",
+        "2026 Gagauzia Bashkan election, second round",
+        "Alegerile Bașcanului Găgăuziei din 29 noiembrie 2026, turul II",
+        f"md/{day}-gagauzia-bashkan-runoff",
+    )
+    name = f"bashkan{day}-1"
+    contest = _contest(
+        p,
+        name,
+        election,
+        "2026 Gagauzia Bashkan election, second round",
+        "Alegerile Bașcanului Găgăuziei 2026, turul II",
+        f"md/{day}-gagauzia-bashkan-runoff/bashkan",
+        2,
+        office_id=BASHKAN,
+        previous_round_id=key("contest", "bashkan2026-11-15-1"),
+    )
+    summary = data["pvSummary"]
+    result_set = _result_set(
+        p,
+        name,
+        election,
+        contest,
+        "preliminary",
+        CEC_SOURCE,
+        RUNOFF_METHOD,
+        _as_of(BASHKAN_RUNOFF_2026),
+        summary["received"] / summary["total"],
+    )
+    candidates = _candidates_2026(BASHKAN_RUNOFF_2026)
+    earlier = {(clean(c["lastName"]), clean(c["firstName"])): int(c["id"]) for c in _candidates_2026(BASHKAN_2026)}
+    known = {
+        int(c["id"]): key("person", "cec", earlier[(clean(c["lastName"]), clean(c["firstName"]))]) for c in candidates
+    }
+    options = _options_2026(p, name, contest, candidates, known)
+    for candidate in candidates:
+        _put(p, result_set, REGION, options[candidate["id"]], VOTES, int(candidate["votes"]))
+    _pending(p, result_set, True)
+
+
+def _pending(p: Package, result_set: str, runoff: bool = False) -> None:
     p.add(
         "note",
         id=key("note", result_set, "pending"),
         entity_id=result_set,
         kind="caveat",
-        body_md="Preliminary results. No outcome is stored until the electoral authorities declare who was elected and "
+        body_md="Preliminary count of the protocols received so far. No outcome is stored until the electoral "
+        "authorities declare who was elected."
+        if runoff
+        else "Preliminary results. No outcome is stored until the electoral authorities declare who was elected and "
         "who goes to the second round of 29 November 2026.",
         lang="en",
     )
