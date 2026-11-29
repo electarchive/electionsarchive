@@ -426,7 +426,11 @@ def run(poller: str, once: bool = False) -> None:
             for feed, adapter, params, interval in feeds:
                 if feed in running or due.get(feed, 0) > now:
                     continue
-                due[feed] = now + min(interval * 2 ** (quiet.get(feed, 0) // 10), max(interval, QUIET_CAP_S))
+                due[feed] = now + (
+                    interval
+                    if params.get("steady")
+                    else min(interval * 2 ** (quiet.get(feed, 0) // 10), max(interval, QUIET_CAP_S))
+                )
                 running[feed] = (fallback if adapter == "us.civicapi" else pool).submit(
                     attempt, feed, adapter, params, client
                 )

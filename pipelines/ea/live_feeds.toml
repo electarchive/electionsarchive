@@ -1595,6 +1595,6 @@ url = "https://countyfilesvbm-ev.floridados.gov/VoteByMailEarlyVotingReports/Pub
 id = "es.interior_live.2026-11-29"
 adapter = "es.interior_live"
 interval = 30
-params = { proxy = "http://127.0.0.1:41122" }
+params = { proxy = "http://127.0.0.1:41122", steady = true }
 publisher = "Ministerio del Interior"
 url = "https://resultados.29neleccionesgenerales.es/"
