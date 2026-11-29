@@ -14,6 +14,7 @@ type Operator = {
   lists?: Array<string>;
   hosts?: Array<string>;
   isFetcher?: true;
+  isSearch?: true;
 };
 
 type Client = { tokens: number; seconds: number; at: number; running: number };
@@ -32,12 +33,14 @@ const OPERATORS: Array<Operator> = [
       `${GOOGLE}user-triggered-fetchers-google.json`,
     ],
     hosts: [".googlebot.com", ".google.com", ".googleusercontent.com"],
+    isSearch: true,
   },
   {
     name: "bing",
     agent: /bingbot|BingPreview|adidxbot|MicrosoftPreview/iu,
     lists: ["https://www.bing.com/toolbox/bingbot.json"],
     hosts: [".search.msn.com"],
+    isSearch: true,
   },
   {
     name: "apple",
@@ -568,7 +571,12 @@ async function admit(request: Request, url: URL) {
     const release =
       operator.isFetcher === true
         ? crawl(operator.name, FETCHERS, false, CROWDED)
-        : crawl(operator.name, EACH);
+        : crawl(
+            operator.name,
+            EACH,
+            true,
+            operator.isSearch === true ? CROWDED : SHED,
+          );
     return release == null
       ? ({ status: 503 } as const)
       : ({ status: 200, release } as const);
@@ -612,6 +620,7 @@ async function admit(request: Request, url: URL) {
         : bucket(address, version);
   if (
     key == null &&
+    !(request.method === "POST" && pathname === "/visitor") &&
     inFlight >= (visit.status === "valid" ? CEILING : CROWDED) &&
     !clients.has(name)
   ) {
