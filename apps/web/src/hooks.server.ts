@@ -9,7 +9,7 @@ import { preloads } from "virtual:view-preloads";
 import {
   cookieName,
   defineCustomServerStrategy,
-  getLocale,
+  extractLocaleFromRequest,
   isLocale,
 } from "#lib/paraglide/runtime.js";
 import { paraglideMiddleware } from "#lib/paraglide/server.js";
@@ -27,16 +27,16 @@ const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const CHOSEN = new RegExp(String.raw`(?:^|;\s*)${cookieName}=`, "u");
 
-defineCustomServerStrategy("custom-edge", {
-  getLocale: (request) => {
-    const edge = request?.headers.get(LOCALE);
-    return edge != null &&
-      isLocale(edge) &&
-      !CHOSEN.test(request?.headers.get("cookie") ?? "")
-      ? edge
-      : undefined;
-  },
-});
+function edgeLocale(request: Request | undefined) {
+  const edge = request?.headers.get(LOCALE);
+  return edge != null &&
+    isLocale(edge) &&
+    !CHOSEN.test(request?.headers.get("cookie") ?? "")
+    ? edge
+    : undefined;
+}
+
+defineCustomServerStrategy("custom-edge", { getLocale: edgeLocale });
 
 const REFRESH = "x-ea-refresh";
 
@@ -156,7 +156,8 @@ const twinHandle: Handle = async ({ event, resolve }) => {
 };
 
 const islandsHandle = islands({
-  vary: () => getLocale(),
+  vary: ({ request }) =>
+    edgeLocale(request) ?? extractLocaleFromRequest(request),
   store: {
     get: async (key) => unstash(`islands:${key}`),
     set: async (key, text) => stash(`islands:${key}`, text),

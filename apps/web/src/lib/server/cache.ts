@@ -11,9 +11,14 @@ import { deserialize, serialize } from "node:v8";
 import { zstdCompress, zstdDecompress } from "node:zlib";
 import pg from "pg";
 import { codeVersion, procedureVersions } from "virtual:code-version";
+import type { Locale } from "#lib/paraglide/runtime.js";
 import type { Reads } from "#lib/server/reads.js";
 import { PROJECT } from "#lib/constants.js";
-import { baseLocale, getLocale } from "#lib/paraglide/runtime.js";
+import {
+  baseLocale,
+  getLocale,
+  overwriteServerAsyncLocalStorage,
+} from "#lib/paraglide/runtime.js";
 import { db, pagesPoolMax } from "#lib/server/db/index.js";
 import { localizeNames } from "#lib/server/names.js";
 import { fresh, reading } from "#lib/server/reads.js";
@@ -138,6 +143,9 @@ const ANCHOR = sql`
 `;
 
 export const refreshing = new AsyncLocalStorage<boolean>();
+
+const locales = new AsyncLocalStorage<{ locale?: Locale; origin?: string }>();
+overwriteServerAsyncLocalStorage(locales);
 
 export function dataVersion() {
   return `${state.version}:${state.today}`;
@@ -1313,7 +1321,7 @@ function renew(
     }
     hit.isRenewing = false;
   };
-  waiting.set(key, { hit, task });
+  waiting.set(key, { hit, task: AsyncLocalStorage.bind(task) });
   void drain();
 }
 
@@ -1357,8 +1365,8 @@ export async function remember<T>(
   isNeutral = false,
 ) {
   const isRefresh = isStrict || refreshing.getStore() === true;
-  const locale = getLocale();
-  const isBase = isNeutral || locale === baseLocale;
+  const locale = isNeutral ? baseLocale : getLocale();
+  const isBase = locale === baseLocale;
   const key = isBase ? shared : `${locale}|${shared}`;
   const slot = `c:${generation}:${key}`;
   const isDated = !generation.endsWith(UNDATED);
@@ -1370,9 +1378,11 @@ export async function remember<T>(
     parent?.pending.push(entry.deps);
     return entry.value as Promise<T>;
   };
+  const within = async () =>
+    locales.run({ ...locales.getStore(), locale }, compute);
   const run = isBase
-    ? compute
-    : async () => localizeNames(await compute(), locale);
+    ? within
+    : async () => localizeNames(await within(), locale);
   if (isStrict || Date.now() - state.checked >= CHECK) {
     state.checking ??= refresh();
     await state.checking;
