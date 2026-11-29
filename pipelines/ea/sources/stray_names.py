@@ -167,6 +167,18 @@ def emit() -> Path:
             )
             if preferred:
                 cs.add("name", entity_id=entity, text=fixed, lang=lang, kind=kind, is_preferred=True)
+        for name, entity, text in conn.execute(
+            r"""select n.id, n.entity_id, n.text from name n
+               join changeset c on c.id = n.changeset_id and c.pipeline = 'names.latin'
+               where n.kind = 'transliteration' and n.text ~ '(^|\s)NULL(\s|$)'"""
+        ).fetchall():
+            cs.add(
+                "name_drop",
+                name_id=name,
+                entity_id=entity,
+                text=text,
+                reason="a transliteration that carried over the source's Latin NULL for a missing name part",
+            )
         staged = {str(row["name_id"]) for row in cs.rows.get("name_drop", [])}
         for name, entity, text, reason, writer in conn.execute(
             """select distinct on (n.id) n.id, n.entity_id, n.text, d.reason, c.pipeline
