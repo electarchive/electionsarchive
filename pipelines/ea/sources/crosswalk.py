@@ -14,7 +14,7 @@ from ea.sources.us.wikidata_links import NICKNAMES
 from ea.store import Connection, connect
 
 SOURCE = "crosswalk"
-VERSION = "3"
+VERSION = "4"
 NEAR = 12 * 366
 RIVAL = 60
 MOST = 200_000
@@ -22,6 +22,13 @@ LONG_GAP = 24 * 365
 LONG_SPAN = 50 * 365
 MATCHED = ("tr", "br")
 COUNTRIES = ("FR", "ES", "FI", "IT", "PL", "CA", "LU", "IE")
+UNANCHORED = ("BR", "TR", "US", "GB", "CA")
+BEARERS = 4
+YOUNGEST = 21
+OLDEST = 80
+COMMON = 1.0
+RARE = 0.01
+SCARCE = 0.1
 IDENTITIES = (
     "bioguide",
     "wikidata",
@@ -67,7 +74,8 @@ ROWS = """copy (
     select distinct on (up.id) up.id, split_part(p.iso_code, '-', 1) as iso, up.at as nation
     from up join polity p on p.id = up.at where p.kind = 'sovereign_state' and p.iso_code is not null
     order by up.id, up.depth
-  ), inside as (select id from country where iso = any(%(countries)s))
+  ), inside as (select id from country where iso = any(%(countries)s)),
+  anchored as (select id from country where iso <> all(%(unanchored)s))
   select cy.person_id, coalesce(cy.ballot_name, n.text), e.date_from,
          (p.kind in ('sovereign_state', 'federal_unit', 'region'))::int, (e.polity_id in (select id from inside))::int,
          e.polity_id, k.district_area_id, k.office_id, k.body_id, o.party_id, c.pipeline,
@@ -88,10 +96,26 @@ ROWS = """copy (
       join contest_option yo on yo.id = y.option_id
       join contest yk on yk.id = yo.contest_id
       join election ye on ye.id = yk.election_id
-      where ye.polity_id in (select id from inside)
+      where ye.polity_id in (select id from inside union select id from anchored)
       union select id from person where birth_precision = 'day')
 ) to stdout with (format csv)"""
 EPOCH = date(1970, 1, 1).toordinal()
+REGIONS = """with recursive up(area, at, depth) as (
+    select id, id, 0 from crosswalk_areas
+    union all
+    select up.area, p.parent_id, up.depth + 1 from up join area_parent p on p.area_id = up.at where up.depth < 10
+  )
+  select distinct on (up.area) up.area::text,
+         lower((select text from name where entity_id = up.at and is_preferred order by lang <> 'en' limit 1))
+  from up join area a on a.id = up.at
+  where a.scheme_code !~ '(nation|country|member_state)$'
+  order by up.area, up.depth desc"""
+NATIONS = (
+    "select id::text, split_part(iso_code, '-', 1) from polity where kind = 'sovereign_state' and iso_code is not null"
+)
+HOUSES = """select id::text from body where kind in ('lower_house', 'upper_house') and polity_id in (
+            select polity_id from body where kind = 'lower_house'
+            intersect select polity_id from body where kind = 'upper_house')"""
 SOLE = """select k.office_id::text from contest k join office f on f.id = k.office_id
           join entity e on e.id = k.id and e.retired_by is null
           where k.district_area_id is null and f.kind <> 'head_of_state'
@@ -100,7 +124,12 @@ SOLE = """select k.office_id::text from contest k join office f on f.id = k.offi
 
 def _frame(conn: Connection) -> tuple[pl.DataFrame, dict[str, pl.DataFrame]]:
     buffer = io.BytesIO()
-    with conn.cursor() as cursor, cursor.copy(ROWS, {"countries": list(COUNTRIES), "matched": list(MATCHED)}) as copy:
+    with (
+        conn.cursor() as cursor,
+        cursor.copy(
+            ROWS, {"countries": list(COUNTRIES), "matched": list(MATCHED), "unanchored": list(UNANCHORED)}
+        ) as copy,
+    ):
         for chunk in copy:
             buffer.write(chunk)
     frame = pl.read_csv(
@@ -194,6 +223,66 @@ def _births(frame: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def commonness(frame: pl.DataFrame) -> pl.DataFrame:
+    """The bearers each name would have in its country if its given name and other words combined at random."""
+    keys = (
+        frame.select("nation", "person", "key").drop_nulls().unique().with_columns(words=pl.col("key").str.split(" "))
+    )
+    total = keys.group_by("nation").agg(total=pl.len())
+    given = keys.group_by("nation", first=pl.col("words").list.first()).agg(given=pl.len())
+    rest = keys.select("nation", "person", "key", word=pl.col("words").list.slice(1)).explode("word").unique()
+    family = rest.group_by("nation", "word").agg(family=pl.len())
+    share = (
+        rest.select("nation", "key", "word")
+        .unique()
+        .join(family, on=["nation", "word"])
+        .join(total, on="nation")
+        .group_by("nation", "key")
+        .agg(share=(pl.col("family") / pl.col("total")).log().sum())
+    )
+    return (
+        keys.select("nation", "key", first=pl.col("words").list.first())
+        .unique()
+        .join(given, on=["nation", "first"])
+        .join(share, on=["nation", "key"])
+        .select("nation", "key", expected=pl.col("given") * pl.col("share").exp())
+    )
+
+
+def _chambers(frame: pl.DataFrame, houses: list[int], common: pl.DataFrame) -> pl.DataFrame:
+    named = frame.filter(pl.col("inside") & pl.col("key").is_not_null() & pl.col("area").is_not_null())
+    bearers = named.group_by("area", "key").agg(bearers=pl.col("person").n_unique())
+    return (
+        named.filter(pl.col("body").is_in(houses))
+        .group_by("nation", "polity", "area", "key")
+        .agg(pl.col("person").unique(), chambers=pl.col("body").n_unique())
+        .join(bearers, on=["area", "key"])
+        .filter(
+            (pl.col("chambers") > 1)
+            & pl.col("person").list.len().is_between(2, BEARERS)
+            & (pl.col("person").list.len() == pl.col("bearers"))
+        )
+        .join(common, on=["nation", "key"])
+        .filter(pl.col("expected") < SCARCE)
+        .select("polity", "area", "key", "person")
+    )
+
+
+def _anchors(frame: pl.DataFrame, holders: list[int], anchored: list[int], common: pl.DataFrame) -> pl.DataFrame:
+    named = frame.filter(pl.col("key").is_not_null() & pl.col("nation").is_in(anchored)).select(
+        "nation", "key", "person"
+    )
+    held = pl.col("person").is_in(holders)
+    return (
+        named.unique()
+        .group_by("nation", "key")
+        .agg(pl.col("person"), anchor=pl.col("person").filter(held))
+        .filter(pl.col("person").list.len().is_between(2, BEARERS) & (pl.col("anchor").list.len() == 1))
+        .with_columns(pl.col("anchor").list.first())
+        .join(common, on=["nation", "key"])
+    )
+
+
 def emit() -> Path:
     with connect() as conn:
         conn.execute("set statement_timeout = 0")
@@ -204,23 +293,46 @@ def emit() -> Path:
             ).fetchall()
         ]
         sole = [office for (office,) in conn.execute(SOLE).fetchall()]
+        iso: dict[str, str] = dict(conn.execute(NATIONS).fetchall())
+        houses = [body for (body,) in conn.execute(HOUSES).fetchall()]
+        wikidata = [
+            person
+            for (person,) in conn.execute(
+                """select x.entity_id::text from external_id x join entity e on e.id = x.entity_id
+                   where x.scheme = 'wikidata' and e.type = 'person'
+                   group by x.entity_id having count(distinct x.value) = 1"""
+            ).fetchall()
+        ]
         frame, codes = _frame(conn)
 
         def coded(column: str, values: list[str]) -> list[int]:
             return codes[column].filter(pl.col(column).is_in(values))["code"].to_list()
 
+        nations = {code: iso.get(nation) for code, nation in codes["nation"].select("code", "nation").iter_rows()}
         seats = _seats(frame, coded("office", sole))
         bodies = _bodies(frame)
         births = _births(frame)
+        anchored = [code for code, country in nations.items() if country is not None and country not in UNANCHORED]
+        common = commonness(frame.filter(pl.col("nation").is_in(anchored)))
+        chambers = _chambers(frame, coded("body", houses), common)
+        anchors = _anchors(frame, coded("person", wikidata), anchored, common)
         people = (
             set(seats["person"].explode().to_list())
             | set(bodies["person"].explode().to_list())
             | set(births["person"].explode().to_list())
+            | set(chambers["person"].explode().to_list())
+            | set(anchors["person"].explode().to_list())
         )
         print(
             f"{frame.height} candidacies, {len(people)} people in {seats.height} seat, {bodies.height} body, "
-            f"and {births.height} birth groups"
+            f"{births.height} birth, {chambers.height} chamber, and {anchors.height} anchor groups"
         )
+        conn.execute("create temp table crosswalk_areas (id uuid primary key) on commit drop")
+        with conn.cursor() as cursor, cursor.copy("copy crosswalk_areas (id) from stdin") as copy:
+            for (area,) in codes["area"].select("area").iter_rows():
+                copy.write_row((area,))
+        region_of = dict(conn.execute(REGIONS).fetchall())
+        area_region = {code: region_of.get(area) for code, area in codes["area"].select("code", "area").iter_rows()}
         rows = frame.filter(pl.col("person").is_in(list(people)))
         held_busy = set(rows.filter(pl.col("pipeline").is_in(coded("pipeline", busy)))["person"].to_list())
         del frame
@@ -230,10 +342,15 @@ def emit() -> Path:
         given: dict[int, set[str]] = defaultdict(set)
         initials: dict[int, set[str]] = defaultdict(set)
         stood: dict[tuple[int, int, int], list[tuple[int, int | None]]] = defaultdict(list)
+        regions: dict[int, set[str]] = defaultdict(set)
+        sat: dict[tuple[int, int], list[tuple[int, int, int | None]]] = defaultdict(list)
+        house = set(coded("body", houses))
         for person, day, polity, area, office, body, party, first, signed in rows.select(
             "person", "day", "polity", "area", "office", "body", "party", "first", "initials"
         ).iter_rows():
             dates[person].add(day)
+            if area is not None and (region := area_region.get(area)) is not None:
+                regions[person].add(region)
             held[person].add((day, area, office, body))
             if first is not None:
                 given[person].add(first)
@@ -241,6 +358,8 @@ def emit() -> Path:
                 initials[person].add(signed)
             if body is not None:
                 stood[person, polity, body].append((day, party))
+            if body in house and area is not None:
+                sat[person, area].append((day, body, party))
         del rows
 
         uuid: dict[int, str] = dict(codes["person"].filter(pl.col("code").is_in(list(people))).iter_rows())
@@ -393,6 +512,42 @@ def emit() -> Path:
                 parent[root(edge[0])] = root(edge[1])
                 edges.append(edge)
 
+        for _, area, key, members in chambers.iter_rows():
+            if (reason := next(filter(None, (apart(a, b) for a, b in combinations(members, 2))), None)) is not None:
+                refused[f"chamber: {reason}"] += 1
+                continue
+            links = []
+            for one, two in combinations(sorted(members), 2):
+                across = [(a, b) for a in sat[one, area] for b in sat[two, area] if a[1] != b[1]]
+                if not across:
+                    continue
+                mine, theirs = min(across, key=lambda pair: (abs(pair[0][0] - pair[1][0]), pair[0][2] != pair[1][2]))
+                if abs(mine[0] - theirs[0]) <= NEAR and mine[2] is not None and mine[2] == theirs[2]:
+                    links.append(
+                        (
+                            one,
+                            two,
+                            "chamber",
+                            key,
+                            decode["area"][area],
+                            decode["body"][mine[1]],
+                            decode["party"][mine[2]],
+                            day_of(mine[0]),
+                            day_of(theirs[0]),
+                        )
+                    )
+            reached = {members[0]}
+            while grown := {b for a, b, *_ in links if a in reached} | {a for a, b, *_ in links if b in reached}:
+                if grown <= reached:
+                    break
+                reached |= grown
+            if reached != set(members):
+                refused["chamber: no shared party across the chambers within 12 years"] += 1
+                continue
+            for edge in links:
+                parent[root(edge[0])] = root(edge[1])
+                edges.append(edge)
+
         for nation, key, birth, members in births.iter_rows():
             for one, two in combinations(sorted(members), 2):
                 if (reason := apart(one, two)) is not None:
@@ -414,6 +569,46 @@ def emit() -> Path:
                     )
                 )
 
+        for nation, key, members, anchor, expected in anchors.iter_rows():
+            for other in sorted(set(members) - {anchor}):
+                if (reason := apart(anchor, other)) is not None:
+                    refused[f"anchor: {reason}"] += 1
+                    continue
+                if anchor in born:
+                    birth = born[anchor].toordinal() - EPOCH
+                    if not all(YOUNGEST <= (day - birth) / 365.25 <= OLDEST for day in dates[other]):
+                        refused["anchor: implausible age"] += 1
+                        continue
+                elif nations[nation] not in COUNTRIES:
+                    refused["anchor: no birth date outside the seat and body countries"] += 1
+                    continue
+                shared = regions[anchor] & regions[other]
+                if (
+                    shared
+                    and expected >= COMMON
+                    or not shared
+                    and (anchor not in born or not regions[other] or expected >= RARE)
+                ):
+                    refused["anchor: name too common for where they stood"] += 1
+                    continue
+                item = next(iter(ids[anchor]["wikidata"]))
+                where = min(shared) if shared else "elsewhere in the country"
+                _, day, other_day = min((abs(a - b), a, b) for a in dates[anchor] for b in dates[other])
+                parent[root(other)] = root(anchor)
+                edges.append(
+                    (
+                        other,
+                        anchor,
+                        "anchor",
+                        key,
+                        decode["nation"][nation],
+                        f"{item}, {where}, {expected:.4f} expected bearers",
+                        None,
+                        day_of(other_day),
+                        day_of(day),
+                    )
+                )
+
         groups: dict[int, list[int]] = defaultdict(list)
         for person in list(parent):
             groups[root(person)].append(person)
@@ -425,9 +620,14 @@ def emit() -> Path:
                 "People in France, Spain, Finland, Italy, Poland, Canada, Luxembourg, and Ireland recorded once per "
                 "source or per race joined across elections, where the same printed name "
                 "ran for the same seat within 12 years, or for the same legislature of a country, state, or region under "
-                "the same party within 12 years with no one else of that name there, and nothing tells them apart; "
+                "the same party within 12 years with no one else of that name there, or for both chambers of one "
+                "parliament in the same district under the same party within 12 years with a rare name and no one "
+                "else of that name there, and nothing tells them apart; "
                 "people anywhere but Brazil and Turkey who share a printed name, a country, and an exact birth date, "
-                "and nothing tells them apart; plus pairs joined by hand with cited evidence"
+                "and nothing tells them apart; the other bearers of a rare name that one person with a Wikidata "
+                "item bears in a country, where they stood in a region that person stood in, or anywhere in the "
+                "country for a rarer name, at a plausible age for that person's birth date or, in the seat and body "
+                "countries, in that person's region without one; plus pairs joined by hand with cited evidence"
             ),
             polity=None,
             kind="match",
@@ -494,7 +694,7 @@ def emit() -> Path:
             *evidence["one"],
             *evidence["two"],
             *evidence["place"],
-            *evidence.filter(pl.col("rule") != "birth")["seat"],
+            *evidence.filter(~pl.col("rule").is_in(["birth", "anchor"]))["seat"],
             *evidence["party"],
         ]
         labels = pl.DataFrame(
