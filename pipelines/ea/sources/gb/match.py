@@ -50,6 +50,12 @@ ELECTION = {
     *("scotland", "combined", "police", "crime", "commissioner"),
 }
 UUIDS = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+DC = "Democracy Club"
+DC_ID = "gb.dc_local.person"
+DC_TITLE = "Candidate pages, with the records Democracy Club merged"
+DC_PERSON = "https://candidates.democracyclub.org.uk/person/{}/"
+DC_PAGE = re.compile(r"https://candidates\.democracyclub\.org\.uk/person/(\d+)/")
+CANONICAL = re.compile(r'<link rel="canonical" href="https://whocanivotefor\.co\.uk/person/(\d+)/')
 TITLE = "Candidacies in UK elections (P3602), with the electoral district (P768) and party (P1268)"
 PERIODS = (
     (1000, 1900),
@@ -614,6 +620,42 @@ def statements(texts: list[str]) -> list[Statement]:
     return found
 
 
+def merged() -> dict[str, str]:
+    """Map each Democracy Club person id whose page the cache holds to the id its page now carries."""
+    found = {}
+    for key in raw.keys(SOURCE):
+        if (old := DC_PAGE.fullmatch(key)) is not None and (
+            new := CANONICAL.search(raw.cached(SOURCE, key).path.read_text(encoding="utf-8"))
+        ) is not None:
+            found[old.group(1)] = new.group(1)
+    return found
+
+
+def several(groups: dict[str, list[str]], dc: dict[str, set[str]]) -> set[str]:
+    """The Democracy Club ids of the groups that hold more than one."""
+    found: set[str] = set()
+    for members in groups.values():
+        if len(values := {value for member in members for value in dc.get(member, ())}) > 1:
+            found |= values
+    return found
+
+
+def _plan(
+    conn: Connection, busy: set[str], redirects: dict[str, str] | None
+) -> tuple[dict[str, Person], dict[str, set[str]], dict[str, list[str]], list[Edge], Counter[str]]:
+    rows = _rows(conn)
+    people = _people(conn, rows["person"].unique().to_list())
+    rows = prepare(rows, people, busy)
+    dc = {person: info.ids.pop(DC_ID) for person, info in people.items() if DC_ID in info.ids}
+    if redirects is not None:
+        for person, values in dc.items():
+            people[person].ids[DC_ID] = {redirects.get(value, value) for value in values}
+    with APART.open(newline="", encoding="utf-8") as handle:
+        different = {frozenset((entry["one"], entry["two"])) for entry in csv.DictReader(handle, delimiter="\t")}
+    texts = [raw.cached(SOURCE, stated_url(start, end)).path.read_text(encoding="utf-8") for start, end in PERIODS]
+    return people, dc, *plan(rows, people, statements(texts), different)
+
+
 def fetch() -> None:
     for start, end in PERIODS:
         for attempt in range(4):
@@ -626,6 +668,22 @@ def fetch() -> None:
                 if attempt == 3:
                     raise
                 time.sleep(30)
+    with connect() as conn:
+        conn.execute("set statement_timeout = '30min'")
+        _, dc, groups, _, _ = _plan(conn, set(), None)
+    held = raw.keys(SOURCE)
+    wanted = sorted(several(groups, dc), key=int)
+    print(f"{len(wanted)} Democracy Club person pages for groups that hold more than one Democracy Club id")
+    for value in wanted:
+        if DC_PERSON.format(value) in held:
+            continue
+        try:
+            raw.fetch(SOURCE, DC_PERSON.format(value), suffix=".html")
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != 404:
+                raise
+            print(f"{value}: not found")
+        time.sleep(3)
 
 
 def emit() -> Path:
@@ -637,15 +695,8 @@ def emit() -> Path:
                 "select distinct pipeline from changeset where status in ('draft', 'pending_review')"
             ).fetchall()
         }
-        rows = _rows(conn)
-        people = _people(conn, rows["person"].unique().to_list())
-        rows = prepare(rows, people, busy)
-        artifacts = [raw.cached(SOURCE, stated_url(start, end)) for start, end in PERIODS]
-        with APART.open(newline="", encoding="utf-8") as handle:
-            different = {frozenset((entry["one"], entry["two"])) for entry in csv.DictReader(handle, delimiter="\t")}
-        groups, linked, refused = plan(
-            rows, people, statements([artifact.path.read_text(encoding="utf-8") for artifact in artifacts]), different
-        )
+        redirects = merged()
+        people, dc, groups, linked, refused = _plan(conn, busy, redirects)
         cs = Changeset(
             conn,
             pipeline=SOURCE,
@@ -673,8 +724,26 @@ def emit() -> Path:
             license="CC0 1.0",
             license_url="https://creativecommons.org/publicdomain/zero/1.0/",
         )
-        for artifact in artifacts:
-            cs.artifact(artifact, source)
+        for start, end in PERIODS:
+            cs.artifact(raw.cached(SOURCE, stated_url(start, end)), source)
+        joined = several(groups, dc)
+        if joined:
+            pages = cs.source(DC, DC_TITLE)
+            cs.add(
+                "source",
+                id=pages,
+                kind="compendium",
+                publisher=DC,
+                title=DC_TITLE,
+                url="https://candidates.democracyclub.org.uk/",
+                license="Creative Commons Attribution 4.0",
+                license_url="https://creativecommons.org/licenses/by/4.0/",
+                attribution="Contains data from Democracy Club (https://democracyclub.org.uk), licensed under CC BY 4.0.",
+            )
+            held = raw.keys(SOURCE)
+            for value in sorted(joined, key=int):
+                if DC_PERSON.format(value) in held:
+                    cs.artifact(raw.cached(SOURCE, DC_PERSON.format(value)), pages)
         named = {part for *_, where, detail, _, _ in linked for part in (where, detail) if UUIDS.match(part)}
         labels = dict(
             conn.execute(
@@ -689,6 +758,10 @@ def emit() -> Path:
             text += f"{day} and {other}"
             rules[one].append(text)
             rules[two].append(text)
+        for person, values in dc.items():
+            for value in sorted(values):
+                if redirects.get(value, value) != value:
+                    rules[person].append(f"democracyclub: {value} merged into {redirects[value]}")
         merges: list[tuple[str, str, str, str, str]] = []
         tally = Counter[str]()
         for members in groups.values():
