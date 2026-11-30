@@ -1199,9 +1199,9 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
                 raise ValueError(f"note {note} was written by {writer}, not {stage.pipeline}")
         conn.execute(sql.SQL("delete from public.note where id in (select note_id from {})").format(staged))
     if table == "option_drop":
-        for option, contest, k, held, writer in conn.execute(
+        for option, contest, held, writer in conn.execute(
             sql.SQL(
-                """select s.option_id::text, s.contest_id::text, o.k, o.contest_id::text, c.pipeline from {} s
+                """select s.option_id::text, s.contest_id::text, o.contest_id::text, c.pipeline from {} s
                    left join public.contest_option o on o.id = s.option_id
                    left join changeset c on c.id = o.changeset_id"""
             ).format(staged)
@@ -1210,45 +1210,44 @@ def _publish_table(conn: Connection, stage: Stage, table: str, deferred: list[st
                 raise ValueError(f"option {option} is not in contest {contest}")
             if writer != stage.pipeline:
                 raise ValueError(f"option {option} was written by {writer}, not {stage.pipeline}")
-            sets = [
-                row[0]
-                for row in conn.execute("select k from public.result_set where contest_id = %s", [contest]).fetchall()
-            ]
-            used = [
-                f"{relation}.{column} ({rows} rows)"
-                for relation, column in (
-                    ("result_value", "option_k"),
-                    ("result_flow", "option_k"),
-                    ("result_flow", "from_option_k"),
-                    ("result_rollup", "option_k"),
-                    ("value_locator", "option_k"),
-                )
-                for (rows,) in conn.execute(
-                    sql.SQL("select count(*) from public.{} where result_set_k = any(%s) and {} = %s").format(
-                        sql.Identifier(relation), sql.Identifier(column)
-                    ),
-                    [sets, k],
-                ).fetchall()
-                if rows
-            ]
-            for relation, column in (
-                ("candidacy", "option_id"),
-                ("candidacy", "preference_option_id"),
-                ("outcome", "option_id"),
-                ("contest_option", "parent_option_id"),
-            ):
-                row = conn.execute(
-                    sql.SQL("select count(*) from public.{} where {} = %s").format(
-                        sql.Identifier(relation), sql.Identifier(column)
-                    ),
-                    [option],
-                ).fetchone()
-                assert row is not None
-                (rows,) = row
-                if rows:
-                    used.append(f"{relation}.{column} ({rows} rows)")
-            if used:
-                raise ValueError(f"option {option} is still used: " + "; ".join(used))
+        uses: dict[str, list[str]] = {}
+        for relation, column in (
+            ("result_value", "option_k"),
+            ("result_flow", "option_k"),
+            ("result_flow", "from_option_k"),
+            ("result_rollup_sum", "option_k"),
+            ("value_locator", "option_k"),
+        ):
+            for option, rows in conn.execute(
+                sql.SQL(
+                    """with opts as materialized (
+                         select s.option_id, o.k as option_k, r.k as set_k from {0} s
+                         join public.contest_option o on o.id = s.option_id
+                         join public.result_set r on r.contest_id = s.contest_id
+                       )
+                       select p.option_id::text, count(*) from public.{1} v
+                       join opts p on p.set_k = v.result_set_k and p.option_k = v.{2}
+                       where v.result_set_k = any(array(select distinct set_k from opts))
+                         and v.{2} = any(array(select distinct option_k from opts))
+                       group by 1"""
+                ).format(staged, sql.Identifier(relation), sql.Identifier(column))
+            ).fetchall():
+                uses.setdefault(option, []).append(f"{relation}.{column} ({rows} rows)")
+        for relation, column in (
+            ("candidacy", "option_id"),
+            ("candidacy", "preference_option_id"),
+            ("outcome", "option_id"),
+            ("contest_option", "parent_option_id"),
+        ):
+            for option, rows in conn.execute(
+                sql.SQL(
+                    "select s.option_id::text, count(*) from {} s join public.{} v on v.{} = s.option_id group by 1"
+                ).format(staged, sql.Identifier(relation), sql.Identifier(column))
+            ).fetchall():
+                uses.setdefault(option, []).append(f"{relation}.{column} ({rows} rows)")
+        if uses:
+            option, used = min(uses.items())
+            raise ValueError(f"option {option} is still used: " + "; ".join(used))
         for relation in ("name", "note", "slug", "external_id"):
             conn.execute(
                 sql.SQL("delete from public.{} where entity_id in (select option_id from {})").format(
