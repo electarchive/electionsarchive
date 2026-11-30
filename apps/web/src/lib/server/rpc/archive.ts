@@ -27941,7 +27941,8 @@ export const people = {
             coalesce(pm.into_id, lp.party) as party, cd.is_independent as independent,
             (select party_scope_id is not null from contest where id = o.contest_id) as scoped,
             o.kind = 'write_in' as written
-          from candidacy cd join contest_option o on o.id = cd.option_id
+          from candidacy cd
+          cross join lateral (select * from contest_option o where o.id = cd.option_id offset 0) o
           cross join lateral (
             select coalesce(cd.member_of_party_id, o.party_id, ${fused(sql`o.id`, sql`o.contest_id`)},
               (select party_scope_id from contest where id = o.contest_id)) as party
@@ -28963,7 +28964,8 @@ export const people = {
               coalesce(o.party_id, ${fused(sql`o.id`, sql`o.contest_id`)}) as line,
               coalesce(case when c.kind = 'list_allocation' then null else c.allocation_parent_id end, c.id) as contest,
               e.date_from
-            from candidacy cd join contest_option o on o.id = cd.option_id
+            from candidacy cd
+            cross join lateral (select * from contest_option o where o.id = cd.option_id offset 0) o
             join contest c on c.id = o.contest_id join election e on e.id = c.election_id
             where cd.person_id in (select id from ids) and cd.role in ('head', 'running_mate', 'list_member')
               and o.kind <> 'write_in' and not ${stray(sql`cd.id`, sql`o.id`, sql`o.contest_id`)}
