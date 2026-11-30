@@ -20,7 +20,7 @@ from ea.sources.us.clerk import LEGISLATORS, STATES, plain
 from ea.store import DATA, connect
 
 SOURCE = "us.thea"
-VERSION = "3"
+VERSION = "6"
 APART = 24 * 365
 PARSED = DATA / "parsed" / SOURCE
 DERIVED = 1
@@ -58,6 +58,7 @@ ERAS = {
     "free-soil-party": (1848, 1854),
     "greenback-party": (1874, 1888),
 }
+LATER = {"PA:union-labor": 1906, "MN:union-labor": 1918}
 NAMES = {
     "socialist-party-of-america": "Socialist Party of America",
     "socialist-labor-party-of-america": "Socialist Labor Party of America",
@@ -320,6 +321,8 @@ def parse() -> None:
                     independent = True
                 elif code not in (3999, 4000) and label:
                     party = f"{state}:{slug(label.title())}"
+                if party in LATER and year >= LATER[party]:
+                    party = f"{party}-{LATER[party]}"
             rows.append(
                 {
                     "chamber": chamber,
@@ -546,11 +549,24 @@ def emit() -> Path:
                    join changeset c on c.id = k.changeset_id where c.pipeline = 'us.nnv_trials'"""
             ).fetchall()
         }
-        split: set[UUID] = {
-            id
-            for (id,) in conn.execute(
-                """select r.id from result_set r join changeset c on c.id = r.changeset_id
-                   where c.pipeline = 'us.nnv_split'"""
+        yielded: dict[UUID, tuple[bool, str]] = {
+            id: (default, status)
+            for id, default, status in conn.execute(
+                """select r.id, r.is_default, r.status::text from result_set r
+                   join changeset c on c.id = r.changeset_id
+                   join external_id x on x.entity_id = r.id and x.scheme = %s
+                   where c.pipeline <> %s or exists (
+                     select from result_set d join changeset e on e.id = d.changeset_id
+                     where d.contest_id = r.contest_id and d.id <> r.id
+                       and (d.supersedes_id = r.id or d.is_default and e.pipeline <> %s))""",
+                [f"{SOURCE}.result_set", SOURCE, SOURCE],
+            ).fetchall()
+        }
+        refolded: set[str] = {
+            value.removesuffix(":folded")
+            for (value,) in conn.execute(
+                "select value from external_id where scheme = %s and value like %s",
+                [f"{SOURCE}.result_set", "%:folded"],
             ).fetchall()
         }
         labeled: dict[UUID, UUID] = dict(
@@ -782,8 +798,9 @@ def emit() -> Path:
             counted = [row["votes"] for row in rows if row["votes"] is not None]
             result_set = cs.key(f"{SOURCE}.result_set", contest_key)
             previous = None
-            if duplicates and result_set not in cs.minted:
+            if (duplicates or contest_key in refolded) and result_set not in cs.minted:
                 previous = result_set
+                default, status = yielded.get(previous, (False, "superseded"))
                 cs.add(
                     "result_set",
                     id=previous,
@@ -791,12 +808,13 @@ def emit() -> Path:
                     contest_id=contest,
                     stage="official",
                     kind="tacit" if tacit else "counted",
-                    status="superseded",
+                    status=status,
                     source_id=sources[chamber],
-                    is_default=False,
+                    is_default=default,
                     completeness=None if tacit else 1 if len(counted) == len(rows) else 0,
                 )
                 result_set = cs.key(f"{SOURCE}.result_set", f"{contest_key}:folded")
+            default, status = yielded.get(result_set, (True, "active"))
             cs.add(
                 "result_set",
                 id=result_set,
@@ -804,9 +822,9 @@ def emit() -> Path:
                 contest_id=contest,
                 stage="official",
                 kind="tacit" if tacit else "counted",
-                status="superseded" if result_set in split else "active",
+                status=status,
                 source_id=sources[chamber],
-                is_default=result_set not in split,
+                is_default=default,
                 supersedes_id=previous,
                 completeness=None if tacit else 1 if len(counted) == len(rows) else 0,
             )
