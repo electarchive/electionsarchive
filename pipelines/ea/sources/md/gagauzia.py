@@ -1,11 +1,17 @@
 """Elections of the autonomous territorial unit of Gagauzia: the People's Assembly (Halk Topluşu) and the Governor
 (Bashkan).
 
-Two publishers. The Central Electoral Commission of Moldova runs the results portal of the regional elections of 15
+Three publishers. The Central Electoral Commission of Moldova runs the results portal of the regional elections of 15
 November 2026, whose JSON datasets give each of the 35 single-member districts of the People's Assembly and the
 autonomy-wide count for the Bashkan. Those are preliminary results, compiled from all 67 polling-station protocols.
-The same portal's dataset of the Bashkan runoff of 29 November 2026 is staged as a preliminary count of the protocols
-received so far, with no outcome.
+The same portal's datasets of 29 November 2026, the Bashkan runoff and the People's Assembly's second round in 21
+districts and repeat vote in Baurci, are staged as preliminary counts of the protocols received so far.
+
+Gagauzia's Central Electoral Council declares the results in decisions it publishes as text on the CEC's site for
+regional electoral bodies: the tabulation protocol of the Bashkan election, and for each district of the People's
+Assembly the decision that confirms the deputy elected or declares the vote invalid. Each declared contest gets an
+official result set with the decision's figures and outcomes, cited to the decision. The protocols of the districts
+that went to a second round were published only as scans and are not read here, so those districts stay preliminary.
 
 Gagauzia's own Central Electoral Commission published the Bashkan election of 30 April and 14 May 2023 only as scanned
 protocols: its own autonomy-wide protocol and those of the three district electoral councils (Comrat, Ceadîr-Lunga,
@@ -13,10 +19,14 @@ and Vulcănești), each round. Their figures were read from the page images into
 with the page and bounding box of each number, and every district column adds up to the autonomy-wide protocol.
 """
 
+import html
 import json
 import re
 import subprocess
+import unicodedata
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from difflib import get_close_matches
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -33,7 +43,42 @@ DATA_FILE = Path(__file__).with_name("gagauzia.json")
 
 PORTAL = "https://pvgagauzia.cec.md/rezultate"
 DATASET = "https://pvgagauzia-data.cec.md/datasets/{}/dataset.json"
-ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026 = "20196", "20198", "20201"
+ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026, ASSEMBLY_RUNOFF_2026 = "20196", "20198", "20201", "20202"
+CECG = "https://cece.cec.md/ro"
+CECG_DECISIONS = f"{CECG}/regions/uta-gagauzia/decisions"
+CONFIRMED_2026 = (
+    f"{CECG}/cu-privire-la-confirmarea-legalitatii-alegerilor-deputatului-adunarea-populara-gagauziei-din-15"
+)
+DECLARED = {
+    "2026-11-15": [
+        f"{CECG}/cu-privire-la-aprobarea-procesului-verbal-privind-centralizarea-rezultatelor-votarii-la-alegerea",
+        CONFIRMED_2026,
+        *(f"{CONFIRMED_2026}-{n}" for n in range(12)),
+        f"{CECG}/cu-privire-la-declararea-alegerilor-nevalabile-si-efectuarea-votarii-repetate-pentru-alegerea",
+    ],
+    "2026-11-29": [],
+}
+REPEATED = {"2026-11-29": {12}}
+MONTHS = {
+    name: number
+    for number, name in enumerate(
+        [
+            "ianuarie",
+            "februarie",
+            "martie",
+            "aprilie",
+            "mai",
+            "iunie",
+            "iulie",
+            "august",
+            "septembrie",
+            "octombrie",
+            "noiembrie",
+            "decembrie",
+        ],
+        1,
+    )
+}
 MSK = "https://www.mskgagauzia.md/wp-content/uploads/2023/05"
 MSK_PAGES = {
     1: "https://www.mskgagauzia.md/protokola-i-spets-blanki-vybory-glavy-gagauzii-30-aprelya-2023-goda/",
@@ -57,6 +102,7 @@ def key(kind: str, *parts: object) -> str:
 
 
 CEC_SOURCE = key("source", "cec")
+CECG_SOURCE = key("source", "cecg")
 MSK_SOURCE = key("source", "msk")
 ASSEMBLY = key("body", "assembly")
 BASHKAN = key("office", "bashkan")
@@ -83,6 +129,29 @@ RUNOFF_METHOD = (
     "autonomy-wide. The result set's completeness is the share of the 67 protocols received. Registered voters and "
     "voters are not stored, because the portal's turnout figures come from the live attendance count, not from the "
     "protocols."
+)
+ASSEMBLY_RUNOFF_METHOD = (
+    "Preliminary count from the Central Electoral Commission's results portal for the People's Assembly's second round "
+    "and repeat vote of 29 November 2026: each candidate's votes in the polling-station protocols the portal had "
+    "received when it was fetched, by district. The result set's completeness is the share of the district's protocols "
+    "received. Registered voters and voters are not stored, because the portal's turnout figures come from the live "
+    "attendance count, not from the protocols."
+)
+PROTOCOL_METHOD = (
+    "The tabulation protocol that Gagauzia's Central Electoral Council approved, as its decision publishes it in text. "
+    "Registered voters are the voters on the basic lists plus those on the supplementary lists; voters are those who "
+    "received a ballot; ballots cast are the voters who took part. The outcomes are as the protocol declares them."
+)
+DISTRICT_METHOD = (
+    "As Gagauzia's Central Electoral Council states them in its decision on the district, from the district electoral "
+    "council's tabulation protocol: the voters included in the electoral lists (stored as registered voters), the "
+    "voters who took part (stored as ballots cast), and each candidate's valid votes. The decision gives no count of "
+    "invalid ballots. The outcomes are as the decision declares them."
+)
+INVALID_METHOD = (
+    "As Gagauzia's Central Electoral Council states them in its decision on the district, from the district electoral "
+    "council's tabulation protocol: the voters on the basic electoral lists (stored as registered voters) and the "
+    "voters who took part (stored as ballots cast). The decision gives no candidate's votes."
 )
 SCAN_METHOD = (
     "Read from the scanned protocols that Gagauzia's Central Electoral Commission published: the three district "
@@ -113,8 +182,9 @@ def packages() -> list[str]:
 
 
 def fetch() -> None:
-    for election in (ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026):
+    for election in (ASSEMBLY_2026, BASHKAN_2026, BASHKAN_RUNOFF_2026, ASSEMBLY_RUNOFF_2026):
         raw.fetch(SOURCE, dataset_url(election), suffix=".json")
+    raw.fetch_many(SOURCE, [url for urls in DECLARED.values() for url in urls], suffix=".html", workers=1)
     for count in scans()["rounds"]:
         for protocol in count["protocols"]:
             raw.fetch(SOURCE, protocol["url"], suffix=".pdf")
@@ -177,6 +247,16 @@ def registry() -> Package:
         url=PORTAL,
         license="Official publication; reuse terms are not stated",
         attribution="Comisia Electorală Centrală a Republicii Moldova",
+    )
+    p.add(
+        "source",
+        id=CECG_SOURCE,
+        kind="official_body",
+        publisher="Consiliul Electoral Central al Găgăuziei",
+        title="Decisions of Gagauzia's Central Electoral Council",
+        url=CECG_DECISIONS,
+        license="Official publication; reuse terms are not stated",
+        attribution="Consiliul Electoral Central al Găgăuziei",
     )
     p.add(
         "source",
@@ -344,9 +424,11 @@ def build(day: str) -> Package:
         SOURCE,
         f"The Gagauzia elections of {first}"
         + (
-            ", the Bashkan runoff, from the Central Electoral Commission's results portal"
+            ", the Bashkan runoff and the People's Assembly's second round and repeat vote, from the Central Electoral "
+            "Commission's results portal and Gagauzia's Central Electoral Council's decisions"
             if day == "2026-11-29"
-            else " by single-member district, from the Central Electoral Commission's results portal"
+            else " by single-member district, from the Central Electoral Commission's results portal and Gagauzia's "
+            "Central Electoral Council's decisions"
             if first.year == 2026
             else " by district electoral council, from Gagauzia's Central Electoral Commission's scanned protocols"
         ),
@@ -354,6 +436,7 @@ def build(day: str) -> Package:
     )
     p.external.add(MOLDOVA)
     if day == "2026-11-29":
+        _assembly_runoff_2026(p, day, first)
         _bashkan_runoff_2026(p, day, first)
     elif first.year == 2026:
         _assembly_2026(p, day, first)
@@ -445,6 +528,7 @@ def _assembly_2026(p: Package, day: str, first: date) -> None:
     if [int(d["number"]) for d in districts] != list(range(1, 36)):
         raise ValueError("the portal does not list districts 1 to 35")
     totals = {"registered": 0, "voters": 0}
+    declared = {number: found for number, found in declarations(day).items() if number is not None}
     for district in districts:
         number = int(district["number"])
         name = f"assembly{day}-{number}"
@@ -495,7 +579,12 @@ def _assembly_2026(p: Package, day: str, first: date) -> None:
                 measure=VOTES,
                 value=int(candidate["votes"]),
             )
-        _pending(p, result_set)
+        found = declared.pop(number, None)
+        _pending(p, result_set, found is not None)
+        if found is not None:
+            _official(p, name, election, contest, unit, district["candidates"], options, found)
+    if declared:
+        raise ValueError(f"declarations name districts the portal does not list: {sorted(declared)}")
     expected = _accounting_2026(data["totals"] | {"dbName": "the autonomy"})
     if (totals["registered"], totals["voters"]) != expected:
         raise ValueError(f"the districts add up to {totals}, the portal's totals are {expected}")
@@ -548,7 +637,10 @@ def _bashkan_2026(p: Package, day: str, first: date) -> None:
             measure=VOTES,
             value=int(candidate["votes"]),
         )
-    _pending(p, result_set)
+    found = declarations(day).get(None)
+    _pending(p, result_set, found is not None)
+    if found is not None:
+        _official(p, name, election, contest, REGION, candidates, options, found)
 
 
 def _bashkan_runoff_2026(p: Package, day: str, first: date) -> None:
@@ -595,22 +687,277 @@ def _bashkan_runoff_2026(p: Package, day: str, first: date) -> None:
     options = _options_2026(p, name, contest, candidates, known)
     for candidate in candidates:
         _put(p, result_set, REGION, options[candidate["id"]], VOTES, int(candidate["votes"]))
-    _pending(p, result_set, True)
+    found = declarations(day).get(None)
+    _pending(p, result_set, found is not None, True)
+    if found is not None:
+        _official(p, name, election, contest, REGION, candidates, options, found)
 
 
-def _pending(p: Package, result_set: str, runoff: bool = False) -> None:
+def _assembly_runoff_2026(p: Package, day: str, first: date) -> None:
+    p.artifact(raw.cached(SOURCE, dataset_url(ASSEMBLY_RUNOFF_2026)), CEC_SOURCE)
+    data = dataset(ASSEMBLY_RUNOFF_2026)
+    earlier = {int(d["number"]): d for d in dataset(ASSEMBLY_2026)["circumscriptii"]}
+    elected = {number for number in declarations("2026-11-15") if number is not None}
+    districts = sorted(data["circumscriptii"], key=lambda d: int(d["number"]))
+    numbers = {int(d["number"]) for d in districts}
+    if numbers | elected != set(range(1, 36)) or numbers & elected != REPEATED[day]:
+        raise ValueError(f"the portal's districts of {day} do not complete the first round's declarations")
+    election = _election(
+        p,
+        f"assembly{day}",
+        first,
+        "runoff",
+        "2026 Gagauzia People's Assembly election, second round",
+        "Alegerile Adunării Populare a Găgăuziei din 29 noiembrie 2026, turul II",
+        f"md/{day}-gagauzia-assembly-runoff",
+    )
+    declared = {number: found for number, found in declarations(day).items() if number is not None}
+    for district in districts:
+        number = int(district["number"])
+        repeat = number in REPEATED[day]
+        name = f"assembly{day}-{number}"
+        place = clean(district["regionName"]).title()
+        stage = "repeat vote" if repeat else "second round"
+        contest = _contest(
+            p,
+            name,
+            election,
+            f"2026 Gagauzia People's Assembly election, district {number} ({place}), {stage}",
+            f"Alegerile Adunării Populare a Găgăuziei 2026, circumscripția nr. {number} ({place}), "
+            + ("votarea repetată" if repeat else "turul II"),
+            f"md/{day}-gagauzia-assembly-runoff/district-{number}",
+            1 if repeat else 2,
+            body_id=ASSEMBLY,
+            **({} if repeat else {"previous_round_id": key("contest", f"assembly2026-11-15-{number}")}),
+        )
+        result_set = _result_set(
+            p,
+            name,
+            election,
+            contest,
+            "preliminary",
+            CEC_SOURCE,
+            ASSEMBLY_RUNOFF_METHOD,
+            _as_of(ASSEMBLY_RUNOFF_2026),
+            district["receivedStations"] / district["totalStations"],
+        )
+        unit = key("unit", "circumscription", "2026-11-15", number)
+        candidates: list[dict[str, Any]] = []
+        known: dict[int, str] = {}
+        for candidate in district["candidates"]:
+            [match] = [
+                c for c in earlier[number]["candidates"] if _fold(_person_name(c)) == _fold(_person_name(candidate))
+            ]
+            if (_fold(match["competitorName"]), match["isIndependent"]) != (
+                _fold(candidate["competitorName"]),
+                candidate["isIndependent"],
+            ):
+                raise ValueError(f"{_person_name(candidate)} runs for another competitor than on 15 November 2026")
+            candidates.append(candidate | {"competitorName": match["competitorName"]})
+            known[int(candidate["id"])] = key("person", "cec", match["id"])
+        options = _options_2026(p, name, contest, candidates, known)
+        for candidate in candidates:
+            _put(p, result_set, unit, options[candidate["id"]], VOTES, int(candidate["votes"]))
+        found = declared.pop(number, None)
+        _pending(p, result_set, found is not None, True)
+        if found is not None:
+            _official(p, name, election, contest, unit, candidates, options, found)
+    if declared:
+        raise ValueError(f"declarations name districts the portal does not list: {sorted(declared)}")
+
+
+def _pending(p: Package, result_set: str, declared: bool, runoff: bool = False) -> None:
     p.add(
         "note",
         id=key("note", result_set, "pending"),
         entity_id=result_set,
         kind="caveat",
-        body_md="Preliminary count of the protocols received so far. No outcome is stored until the electoral "
+        body_md="Preliminary results. The figures and outcomes that Gagauzia's Central Electoral Council declared are "
+        "in the official result set."
+        if declared
+        else "Preliminary count of the protocols received so far. No outcome is stored until the electoral "
         "authorities declare who was elected."
         if runoff
-        else "Preliminary results. No outcome is stored until the electoral authorities declare who was elected and "
-        "who goes to the second round of 29 November 2026.",
+        else "Preliminary results. No outcome is stored: Gagauzia's Central Electoral Council published the "
+        "tabulation protocols of the districts that went to a second round only as scans, which are not read here.",
         lang="en",
     )
+
+
+# Gagauzia's Central Electoral Council's decisions.
+
+
+@dataclass(frozen=True)
+class Declared:
+    url: str
+    decision: str
+    day: date
+    method: str
+    values: dict[int, int]
+    votes: list[tuple[str, int]]
+    elected: list[str]
+    advanced: list[str]
+    caveat: str | None = None
+
+
+def _fold(text: str) -> frozenset[str]:
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return frozenset(re.findall(r"\w+", plain.casefold()))
+
+
+def _tables(page: str) -> list[list[list[str]]]:
+    return [
+        [
+            [
+                clean(html.unescape(re.sub(r"<[^>]+>", " ", cell)))
+                for cell in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, re.DOTALL)
+            ]
+            for row in re.findall(r"<tr\b.*?</tr>", table, re.DOTALL)
+        ]
+        for table in re.findall(r"<table\b.*?</table>", page, re.DOTALL)
+    ]
+
+
+def _headed(tables: list[list[list[str]]], heading: str) -> list[list[str]]:
+    [rows] = [rows[1:] for rows in tables if rows and any(cell.startswith(heading) for cell in rows[0])]
+    return rows
+
+
+def _declaration(url: str) -> tuple[int | None, Declared]:
+    page = raw.cached(SOURCE, url).path.read_text()
+    text = clean(
+        html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>", "", page, flags=re.DOTALL)))
+    )
+    header = re.search(r"Nr\. (\d+) din (\d+) (\w+) (\d{4})", text)
+    if header is None:
+        raise ValueError(f"no decision number in {url}")
+    number, day, month, year = header.groups()
+    tables = _tables(page)
+    decision, when = f"{number}/{year}", date(int(year), MONTHS[month], int(day))
+    letters = {row[0]: int(row[-1]) for row in (r for t in tables for r in t) if len(row) == 3 and row[-1].isdigit()}
+    if "a" in letters:
+        votes = [
+            (row[1], int(row[-1])) for row in _headed(tables, "Concurenții electorali") if re.fullmatch(r"g\d+", row[0])
+        ]
+        if letters["h"] != sum(v for _, v in votes):
+            raise ValueError(f"the candidates' votes in decision {number} do not add up to its valid votes")
+        if letters["c"] != letters["d"] + letters["e"] or letters["c"] > letters["a"] + letters["b"]:
+            raise ValueError(f"the protocol of decision {number} does not add up")
+        both = letters["f"] + letters["h"]
+        caveat = (
+            None
+            if letters["d"] == both
+            else f"The protocol does not add up: the voters who took part (line d, {letters['d']}) differ by "
+            f"{letters['d'] - both:+d} from the invalid ballots and valid votes together (lines f and h, {both}), "
+            "though the protocol's own formula is d=f+h. The figures are stored as declared."
+        )
+        values = {
+            REGISTERED: letters["a"] + letters["b"],
+            VOTERS: letters["c"],
+            CAST: letters["d"],
+            INVALID: letters["f"],
+            VALID: letters["h"],
+        }
+        elected = [row[0] for row in _headed(tables, "Numele și prenumele Guvernatorului") if row[0] != "—"]
+        advanced = [row[1] for row in _headed(tables, "Numele și prenumele candidaților") if row[0].isdigit()]
+        return None, Declared(url, decision, when, PROTOCOL_METHOD, values, votes, elected, advanced, caveat)
+    district = re.search(r"circumscripția electorală\D*?nr\. ?(\d+)", text)
+    registered = re.search(r"incluși (\d+) de alegători|din cei (\d+) de alegători", text)
+    cast = re.search(r"au participat (\d+)", text)
+    if district is None or registered is None or cast is None:
+        raise ValueError(f"decision {number} does not state its district, registered voters, and participants")
+    values = {REGISTERED: int(registered.group(1) or registered.group(2)), CAST: int(cast.group(1))}
+    if "Se declară nevalabile" in text:
+        return int(district.group(1)), Declared(url, decision, when, INVALID_METHOD, values, [], [], [])
+    votes = [(row[1], int(row[-1])) for row in _headed(tables, "Nr. d/o")]
+    elected = re.findall(r"Se declară ales .*? candidatul (?:independent )?(.+?) \(IDNP", text)
+    if len(elected) != 1 or sum(v for _, v in votes) > values[CAST] or values[CAST] > values[REGISTERED]:
+        raise ValueError(f"decision {number} does not declare one deputy from figures that add up")
+    return int(district.group(1)), Declared(url, decision, when, DISTRICT_METHOD, values, votes, elected, [])
+
+
+@cache
+def declarations(day: str) -> dict[int | None, Declared]:
+    found: dict[int | None, Declared] = {}
+    for url in DECLARED[day]:
+        district, declared = _declaration(url)
+        if district in found:
+            raise ValueError(f"two decisions declare {district or 'the Bashkan'} on {day}")
+        found[district] = declared
+    return found
+
+
+def _official(
+    p: Package,
+    name: str,
+    election: str,
+    contest: str,
+    unit: str,
+    candidates: list[dict[str, Any]],
+    options: dict[int, str],
+    found: Declared,
+) -> None:
+    def option(label: str) -> str:
+        words = _fold(label)
+        matches = [c for c in candidates if _fold(_person_name(c)) <= words] or [
+            c for c in candidates if all(get_close_matches(w, words, 1, 0.8) for w in _fold(_person_name(c)))
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"decision {found.decision} names {label}, who is not one candidate on the ballot")
+        return options[matches[0]["id"]]
+
+    result_set = _result_set(
+        p,
+        f"{name}-declared",
+        election,
+        contest,
+        "official",
+        CECG_SOURCE,
+        found.method,
+        datetime(found.day.year, found.day.month, found.day.day, tzinfo=UTC),
+    )
+    p.artifact(raw.cached(SOURCE, found.url), CECG_SOURCE)
+    p.add(
+        "citation",
+        id=key("citation", result_set),
+        entity_id=result_set,
+        source_id=CECG_SOURCE,
+        locator={"url": found.url, "decision": found.decision},
+    )
+    for measure, value in found.values.items():
+        _put(p, result_set, unit, None, measure, value)
+        p.add("declared", result_set_id=result_set, option_id=None, measure=measure, value=value)
+    votes = {option(label): value for label, value in found.votes}
+    if votes and set(votes) != set(options.values()):
+        raise ValueError(f"decision {found.decision} does not give every candidate's votes")
+    for id, value in votes.items():
+        _put(p, result_set, unit, id, VOTES, value)
+        p.add("declared", result_set_id=result_set, option_id=id, measure=VOTES, value=value)
+    won, kinds = (found.elected, ("elected", "lost")) if found.elected else (found.advanced, ("advanced", "eliminated"))
+    winners = {option(label) for label in won}
+    if winners:
+        for id in options.values():
+            p.add("outcome", result_set_id=result_set, option_id=id, kind=kinds[0] if id in winners else kinds[1])
+    if not votes:
+        p.add(
+            "note",
+            id=key("note", result_set, "invalid"),
+            entity_id=result_set,
+            kind="caveat",
+            body_md=f"Gagauzia's Central Electoral Council declared the vote invalid in decision {found.decision}, "
+            "because fewer than a quarter of the voters on the electoral lists took part, so no candidate was elected "
+            "and the district held a repeat vote on 29 November 2026.",
+            lang="en",
+        )
+    if found.caveat is not None:
+        p.add(
+            "note",
+            id=key("note", result_set, "caveat"),
+            entity_id=result_set,
+            kind="caveat",
+            body_md=found.caveat,
+            lang="en",
+        )
 
 
 # The 2023 scanned protocols.
