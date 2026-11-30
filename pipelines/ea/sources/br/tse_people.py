@@ -13,13 +13,14 @@ from ea.sources.br.identity import CANDIDACY, TITLES, identities, unambiguous
 from ea.store import DATA, connect
 
 SOURCE = "br.tse_people"
-VERSION = "3"
+VERSION = "4"
 PARSED = DATA / "parsed" / SOURCE
 RESULTS = PARSED / "results.parquet"
 ROSTERS = [(year, tse_results.munzona("consulta_cand", year)) for year in tse_results.YEARS]
 MOST = 200_000
 DIGITS = r"^0*[1-9][0-9]*$"
 MISREAD = (2002, 2006)
+LAST = 4
 
 
 def valid(title: str) -> bool:
@@ -155,6 +156,40 @@ def plan(titles: pl.DataFrame, held: pl.DataFrame) -> pl.DataFrame:
     return groups
 
 
+def untitled(titles: pl.DataFrame, held: pl.DataFrame) -> pl.DataFrame:
+    """Pair each `br.tse_results` person with the person another pipeline holds for the same roster row.
+
+    Only rows that carry no valid voter title count, such as every row of 1994 and 1996, since a titled row joins
+    through its identity. A roster row is one candidate in one race, so the row itself identifies the person. A
+    results person joins only when every row it stood on is such a row and one person holds them all.
+    """
+    rows = held.join(titles.select(CANDIDACY).unique(), on=CANDIDACY, how="anti")
+    results = pl.col("rank") == LAST
+    owners = (
+        rows.filter(~results)
+        .group_by(CANDIDACY)
+        .agg(pl.col("person").unique())
+        .filter(pl.col("person").list.len() == 1)
+        .select(*CANDIDACY, owner=pl.col("person").list.first())
+    )
+    stood = held.filter(results).group_by("person").agg(every=pl.struct(CANDIDACY).n_unique())
+    return (
+        rows.filter(results)
+        .join(owners, on=CANDIDACY)
+        .group_by("person")
+        .agg(
+            pl.col("owner").unique(),
+            pl.struct(CANDIDACY).n_unique().alias("rows"),
+            pl.format("{}:{}:{}", *CANDIDACY).min().alias("row"),
+        )
+        .join(stood, on="person")
+        .filter((pl.col("owner").list.len() == 1) & (pl.col("rows") == pl.col("every")))
+        .select("person", owner=pl.col("owner").list.first(), row="row")
+        .filter(pl.col("person") != pl.col("owner"))
+        .sort("person")
+    )
+
+
 def emit() -> Path:
     titles = pl.read_parquet(TITLES)
     with connect() as conn:
@@ -202,10 +237,12 @@ def emit() -> Path:
             orient="row",
         )
         placed = results.join(found, on="candidacy").select(
-            *CANDIDACY, "person", rank=pl.lit(4, pl.Int32), birth="birth", misread=pl.lit(False)
+            *CANDIDACY, "person", rank=pl.lit(LAST, pl.Int32), birth="birth", misread=pl.lit(False)
         )
         print(f"{tse_results.SOURCE} candidacies {found.height}, placed on a roster row {placed['person'].n_unique()}")
         held = pl.concat([held, placed])
+        rows = untitled(titles, held)
+        print(f"{tse_results.SOURCE} persons on a roster row without a voter title {rows.height}")
         groups = plan(titles, held)
         cs = Changeset(
             conn,
@@ -213,17 +250,27 @@ def emit() -> Path:
             version=VERSION,
             summary=(
                 "Brazilian candidates recorded more than once, including once per race by the electoral court's "
-                "results files, merged by their voter registration and tax numbers"
+                "results files, merged by their voter registration and tax numbers, and, where the roster row "
+                "carries no voter title, as in 1994 and 1996, by the roster row itself"
             ),
             polity="BR",
         )
-        merged = 0
-        for group in groups.partition_by("identity", maintain_order=True):
-            if merged + group.height - 1 > MOST:
+        merges: list[tuple[str, str, str, str]] = []
+        for duplicate, survivor, row in rows.iter_rows():
+            if len(merges) >= MOST:
                 break
-            survivor, *duplicates = [UUID(person) for person in group["person"]]
+            cs.merge(UUID(duplicate), UUID(survivor))
+            merges.append((duplicate, survivor, "row", row))
+        for group in groups.partition_by("identity", maintain_order=True):
+            if len(merges) + group.height - 1 > MOST:
+                break
+            survivor, *duplicates = group["person"]
             for duplicate in duplicates:
-                cs.merge(duplicate, survivor)
-            merged += len(duplicates)
-        print(f"merged {merged} of {groups.height - groups['identity'].n_unique()}")
-        return cs.write()
+                cs.merge(UUID(duplicate), UUID(survivor))
+                merges.append((duplicate, survivor, "identity", "voter title or tax number"))
+        print(f"merged {len(merges)} of {rows.height + groups.height - groups['identity'].n_unique()}")
+        folder = cs.write()
+        pl.DataFrame(merges, schema=["duplicate", "survivor", "rule", "evidence"], orient="row").write_csv(
+            folder / "merges.tsv.gz", separator="\t", compression="gzip", check_extension=False
+        )
+        return folder
