@@ -1,5 +1,5 @@
 import csv
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from uuid import UUID
 
@@ -11,7 +11,7 @@ from ea.sources import wikidata
 from ea.store import Connection, connect
 
 SOURCE = "party_merges"
-VERSION = "10"
+VERSION = "11"
 SAME = Path(__file__).with_name("party_same.tsv")
 APART = Path(__file__).with_name("party_apart.tsv")
 COLUMNS = (
@@ -52,23 +52,44 @@ def plan(conn: Connection) -> tuple[list[tuple[str, str]], list[tuple[object, ..
         ).fetchall()
     }
     apart = {entry["pair"] for entry in _pairs(APART, "one", "two")}
-    found = parties.groups(parties.live(conn))
-    parties.place(conn, [p for members in found for p in members])
     spans = wikidata.spans()
+
+    def decide(members: list[parties.Party]) -> tuple[str, str]:
+        outcome, reason = parties.judge(members, spans, related, apart)
+        if outcome == "merge" and any(p.pipeline in busy for p in members):
+            return "next run", "a member's pipeline has a changeset waiting"
+        return outcome, reason
+
+    live = parties.live(conn)
+    found = parties.groups(live)
+    parties.place(conn, [p for members in found for p in members])
+    judged = [(members, parties.survivor(members), *decide(members)) for members in found]
+    settled = {p.id for members, _, outcome, _ in judged if outcome in ("merge", "next run") for p in members}
+    lifted = parties.lifted(conn, [p for p in live if p.id not in settled])
+    parties.place(conn, [p for members in lifted for p in members])
+    beside: dict[str, list[parties.Party]] = defaultdict(list)
+    for above, below in (members for members in lifted if len(members) == 2):
+        beside[above.id].append(below)
+
+    def lift(members: list[parties.Party]) -> tuple[str, str]:
+        *above, below = members
+        if len(above) > 1:
+            return "review", "several records of its country share its name"
+        if any(q is not below and q.unit == below.unit and q.held & below.held for q in beside[above[0].id]):
+            return "review", f"one source holds several of them in the same election: {below.unit}"
+        return decide(members)
+
+    judged += [(members, members[0], *lift(members)) for members in lifted]
     labels = dict(
         conn.execute(
             """select distinct on (entity_id) entity_id::text, text from name where entity_id = any(%s)
                order by entity_id, is_preferred desc, lang <> 'en'""",
-            [[UUID(p.id) for members in found for p in members]],
+            [list({UUID(p.id) for members, *_ in judged for p in members})],
         ).fetchall()
     )
     merges: list[tuple[str, str]] = []
     rows: list[tuple[object, ...]] = []
-    for members in found:
-        outcome, reason = parties.judge(members, spans, related, apart)
-        if outcome == "merge" and any(p.pipeline in busy for p in members):
-            outcome, reason = "next run", "a member's pipeline has a changeset waiting"
-        into = parties.survivor(members)
+    for members, into, outcome, reason in judged:
         if outcome == "merge":
             merges += [(p.id, into.id) for p in members if p is not into]
         for p in members:
@@ -101,8 +122,9 @@ def emit() -> Path:
             version=VERSION,
             summary=(
                 "One party recorded by several sources or packages, merged into the record that carries its Wikidata "
-                "item or the most elections, where the same name in the same polity meets every rule in "
-                "docs/pipelines.md (Parties), plus the pairs reviewed by hand in party_same.tsv"
+                "item or the most elections, where the same name in the same polity, or a region's record and its "
+                "country's record, meets every rule in docs/pipelines.md (Parties), plus the pairs reviewed by hand "
+                "in party_same.tsv"
             ),
             polity=None,
             kind="match",

@@ -40,6 +40,9 @@ FOOTPRINT = """select o.party_id::text, count(distinct k.election_id), count(*),
                left join census_class cl on cl.id = cc.class_id
                left join census_tier t on t.id = cl.tier_id
                where o.party_id = any(%s) group by 1"""
+COUNTRIES = """select pp.polity_id::text, pp.parent_id::text from polity_parent pp
+               join polity s on s.id = pp.polity_id join polity c on c.id = pp.parent_id
+               where upper_inf(pp.valid) and s.kind in ('federal_unit', 'region') and c.kind = 'sovereign_state'"""
 PLACES = """select distinct on (entity_id) entity_id::text, text from name where entity_id = any(%s)
             order by entity_id, is_preferred desc, lang = 'en' desc"""
 
@@ -67,6 +70,7 @@ class Party:
     wikidata: set[str]
     names: set[str]
     native: set[str]
+    official: set[str]
     elections: int = 0
     options: int = 0
     first: int | None = None
@@ -93,6 +97,7 @@ def party(
             if lang not in ("en", "und") and kind != "abbreviation"
             if (folded := fold(text))
         },
+        {key for text, _, kind in names if kind == "official" and (key := keyed(text))},
     )
 
 
@@ -148,6 +153,23 @@ def groups(parties: list[Party]) -> list[list[Party]]:
     for id in parent:
         found[root(id)].append(by[id])
     return [members for members in found.values() if len({p.unit for p in members}) > 1]
+
+
+def lifted(conn: Connection, parties: list[Party]) -> list[list[Party]]:
+    country = dict(conn.execute(COUNTRIES).fetchall())
+    countries = set(country.values())
+    keys: dict[tuple[str, str], dict[str, Party]] = defaultdict(dict)
+    for p in parties:
+        if p.wikidata and p.polity in countries:
+            for name in p.official:
+                keys[(p.polity, name)][p.id] = p
+    found: list[list[Party]] = []
+    for p in parties:
+        if (above := country.get(p.polity)) is not None:
+            hits = {q.id: q for name in p.official for q in keys.get((above, name), {}).values() if q.unit != p.unit}
+            if hits:
+                found.append([*hits.values(), p])
+    return found
 
 
 def judge(
