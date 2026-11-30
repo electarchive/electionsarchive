@@ -10,6 +10,7 @@ import polars as pl
 
 from ea import raw
 from ea.changeset import Changeset, slug
+from ea.sources.licenses import PUBLIC_RECORD
 from ea.store import DATA, connect
 
 SOURCE = "gb.leh"
@@ -565,6 +566,11 @@ METHODOLOGY = (
 
 
 def emit() -> Path:
+    from ea.sources.gb.dc_local import ATTRIBUTION as DC_ATTRIBUTION
+    from ea.sources.gb.dc_local import DC
+    from ea.sources.gb.dc_local import LICENSE as DC_LICENSE
+    from ea.sources.gb.dc_local import LICENSE_URL as DC_LICENSE_URL
+
     candidates = pl.read_parquet(PARSED / "candidates.parquet")
     wards = pl.read_parquet(PARSED / "wards.parquet")
     names: dict[str, str] = {}
@@ -698,11 +704,26 @@ def emit() -> Path:
             publisher="North Northamptonshire Council",
             title="Election results for Higham Ferrers, 1 May 2025",
             url=POSTPONED_RESULTS,
+            license=PUBLIC_RECORD,
         )
         declared: dict[tuple[int, str], UUID] = {}
+        added: set[UUID] = set()
         for place, (publisher, title, url, _, _) in DECLARED.items():
             declared[place] = cs.source(publisher, title)
-            cs.add("source", id=declared[place], kind="official_body", publisher=publisher, title=title, url=url)
+            if declared[place] in added:
+                continue
+            added.add(declared[place])
+            terms = (
+                {
+                    "kind": "compendium",
+                    "license": DC_LICENSE,
+                    "license_url": DC_LICENSE_URL,
+                    "attribution": DC_ATTRIBUTION,
+                }
+                if publisher == DC
+                else {"kind": "official_body", "license": PUBLIC_RECORD}
+            )
+            cs.add("source", id=declared[place], publisher=publisher, title=title, url=url, **terms)
 
         slugs: set[str] = set()
         council_paths: dict[str, str] = {}
