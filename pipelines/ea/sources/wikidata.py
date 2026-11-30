@@ -17,7 +17,7 @@ from ea.changeset import Changeset
 from ea.store import connect
 
 SOURCE = "wikidata"
-VERSION = "21"
+VERSION = "22"
 TITLE = "Political parties and their colors"
 HAND_COLORS = Path(__file__).with_name("tr_party_colors.tsv")
 HAND_POSITIONS = Path(__file__).with_name("tr_party_positions.tsv")
@@ -227,6 +227,7 @@ MATCHES: dict[tuple[str, str], str | None] = {
     ("IT", "Partito Socialista Unificato"): "Q3896817",
     ("IT", "CasaPound Italia"): "Q25648673",
     ("CA-BC", "Conservative Party"): "Q918860",
+    ("ES", "FALANGE ESPAÑOLA DE LAS JONS"): None,
 }
 INHERITED: dict[tuple[str, str], str] = {
     ("FR", "ENS"): "Q109929254",
