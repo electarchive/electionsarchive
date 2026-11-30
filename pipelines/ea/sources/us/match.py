@@ -19,7 +19,7 @@ from ea.sources.us import fec
 from ea.store import Connection, connect
 
 SOURCE = "us.match"
-VERSION = "5"
+VERSION = "6"
 TITLE = "Candidate Master Files, 1982–2000"
 NOMINEES = {
     "P20000642": "william-j-clinton",
@@ -395,7 +395,7 @@ def plan(
     return groups, linked, refused
 
 
-def _fec(conn: Connection, cs: Changeset) -> None:
+def _fec(conn: Connection, cs: Changeset) -> list[tuple[str, str, str, str, str]]:
     rows = pl.concat(
         [pl.read_parquet(fec.PARSED / "books.parquet"), pl.read_parquet(fec.PARSED / "books_primaries.parquet")],
         how="diagonal_relaxed",
@@ -476,7 +476,12 @@ def _fec(conn: Connection, cs: Changeset) -> None:
     nominees = {entity for (scheme, _), entity in keyed.items() if scheme == "us.person"}
     holders = {entity for (scheme, _), entity in keyed.items() if scheme == "fec.candidate"}
     targets = {keyed[target] for target in MERGES.values() if target in keyed}
-    merges, attached, conflicts = 0, 0, []
+    keys: dict[UUID, list[str]] = defaultdict(list)
+    for (scheme, value), entity in sorted(keyed.items()):
+        keys[entity].append(f"{scheme} {value}")
+    listed = {keyed[pair] for merged, target in MERGES.items() for pair in (merged, target) if pair in keyed}
+    joined: list[tuple[UUID, UUID, str]] = []
+    attached, conflicts = 0, []
     for nodes in members.values():
         people = sorted({UUID(node[2:]) for node in nodes if node.startswith("p:")}, key=str)
         leading = (
@@ -493,10 +498,13 @@ def _fec(conn: Connection, cs: Changeset) -> None:
             conflicts.append(sorted(nodes))
             continue
         survivor = max(leading or people, key=lambda person: candidacies.get(person, 0))
+        ids = ", ".join(sorted(node[2:] for node in nodes if node.startswith("f:")))
         for person in people:
-            if person != survivor:
+            if person != survivor and person not in cs.survivors:
                 cs.merge(person, survivor)
-                merges += 1
+                hand = "; listed by hand" if person in listed and survivor in listed else ""
+                evidence = f"FEC IDs {ids}; {', '.join(keys[person])} into {', '.join(keys[survivor])}"
+                joined.append((person, survivor, f"fec: {evidence}{hand}"))
         for node in sorted(nodes):
             if node.startswith("f:") and (("fec.candidate", node[2:]) not in keyed or node[2:] in moved):
                 cs.add("external_id", entity_id=survivor, scheme="fec.candidate", value=node[2:])
@@ -528,12 +536,17 @@ def _fec(conn: Connection, cs: Changeset) -> None:
             )
             linked += 1
     print(f"{linked} of {len(stages)} Electoral College votes and contingent elections placed under their cycle")
-    print(f"{merges} merges, {attached} FEC IDs attached, {len(conflicts)} groups with several FEC people skipped")
+    print(f"{len(joined)} merges, {attached} FEC IDs attached, {len(conflicts)} groups with several FEC people skipped")
     for conflict in conflicts[:40]:
         print(conflict)
     print(f"{len(mismatched)} FEC IDs moved from a differently named person to the book's:")
     for line in mismatched:
         print(line)
+    named = dict(conn.execute(LABELS, [[str(person) for person, _, _ in joined]]).fetchall())
+    return [
+        (str(person), str(survivor), "fec", named.get(str(person)) or "", evidence)
+        for person, survivor, evidence in joined
+    ]
 
 
 def emit() -> Path:
@@ -560,9 +573,8 @@ def emit() -> Path:
             polity="US",
             kind="match",
         )
-        if books:
-            _fec(conn, cs)
-        else:
+        merges = _fec(conn, cs) if books else []
+        if not books:
             print(f"{fec.PARSED / 'books.parquet'} is missing, so the FEC stage is skipped")
         rows = _rows(conn)
         people = _people(conn, rows["person"].unique().to_list())
@@ -587,7 +599,6 @@ def emit() -> Path:
                 place = mine.state
             party = f", {label.get(mine.party, mine.party)}" if mine.party and tier != "seat" else ""
             rules[person] = (tier, f"{tier}: {place}{party}, {mine.day} and {theirs.day}; {note}")
-        merges: list[tuple[str, str, str, str, str]] = []
         tally = Counter[str]()
         for members in groups.values():
             survivor = max(
@@ -599,13 +610,14 @@ def emit() -> Path:
                     -UUID(person).int,
                 ),
             )
+            into = str(cs.survivors.get(UUID(survivor), UUID(survivor)))
             for person in members:
-                if person == survivor or UUID(person) in cs.survivors:
+                if person == into or UUID(person) in cs.survivors:
                     continue
-                cs.merge(UUID(person), UUID(survivor))
+                cs.merge(UUID(person), UUID(into))
                 tier, evidence = rules.get(person, ("chained", ""))
                 tally[tier] += 1
-                merges.append((person, survivor, tier, people[person].name, evidence))
+                merges.append((person, into, tier, people[person].name, evidence))
         with SAME.open(newline="", encoding="utf-8") as handle:
             for entry in csv.DictReader(handle, delimiter="\t"):
                 duplicate, survivor = UUID(entry["duplicate"]), UUID(entry["survivor"])
@@ -623,7 +635,9 @@ def emit() -> Path:
                         entry["evidence"],
                     )
                 )
-        print(f"{len(merges)} name merges by rule {dict(tally.most_common())}; refused {dict(refused.most_common())}")
+        print(
+            f"{sum(tally.values())} name merges by rule {dict(tally.most_common())}; refused {dict(refused.most_common())}"
+        )
         folder = cs.write()
         pl.DataFrame(merges, schema=["duplicate", "survivor", "rule", "name", "evidence"], orient="row").write_csv(
             folder / "merges.tsv.gz", separator="\t", compression="gzip", check_extension=False
