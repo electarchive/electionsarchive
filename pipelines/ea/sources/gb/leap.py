@@ -10,7 +10,7 @@ from uuid import UUID
 
 import polars as pl
 
-from ea import raw
+from ea import checks, raw
 from ea.changeset import Changeset, slug
 from ea.names import foreign_preferred
 from ea.sources.gb import leh
@@ -761,4 +761,38 @@ def emit() -> Path:
                         + ("one candidate." if unnamed == 1 else f"{unnamed} candidates."),
                     )
         print(f"no candidate marked elected, not loaded: {', '.join(undeclared)}")
+        staged = {row["id"] for row in cs.rows["contest_option"]}
+        stale = [
+            (option, contest, candidacies)
+            for option, contest, candidacies in conn.execute(
+                """select o.id, o.contest_id, array(select y.id from candidacy y where y.option_id = o.id)
+                   from contest_option o join changeset c on c.id = o.changeset_id
+                   where c.pipeline = %s and o.contest_id = any(%s::uuid[])""",
+                [SOURCE, list({row["contest_id"] for row in cs.rows["contest_option"]})],
+            ).fetchall()
+            if option not in staged
+        ]
+        retiring = [candidacy for _, _, candidacies in stale for candidacy in candidacies]
+        people = [
+            person
+            for (person,) in conn.execute(
+                """select distinct y.person_id from candidacy y where y.id = any(%(retiring)s::uuid[])
+                   and not exists (select from candidacy z where z.person_id = y.person_id
+                                   and not z.id = any(%(retiring)s::uuid[]))
+                   and not exists (select from entity_merge m where m.entity_id = y.person_id or m.into_id = y.person_id)""",
+                {"retiring": retiring},
+            ).fetchall()
+        ]
+        reason = f"{checks.DROPPED}{SOURCE}: a re-emit numbered the candidate's line anew"
+        for candidacy in retiring:
+            cs.add("entity_retirement", entity_id=candidacy, reason=reason)
+        for person in people:
+            cs.add("entity_retirement", entity_id=person, reason=reason)
+        for option, contest, candidacies in stale:
+            if not candidacies:
+                cs.add("option_drop", option_id=option, contest_id=contest, reason=reason)
+        print(
+            f"{len(stale):,} options no longer emitted: {len(retiring):,} candidacies and {len(people):,} people "
+            f"retired, {sum(not candidacies for _, _, candidacies in stale):,} options dropped"
+        )
         return cs.write()
