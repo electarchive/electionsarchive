@@ -1262,6 +1262,49 @@ def emit() -> Path:
             .is_in(held)
             .not_()
         )
+        twins = {
+            (day, code, tuple(votes))
+            for day, code, votes in conn.execute(
+                """select e.date_from, ac.code, array(
+                     select sum(v.value)::bigint from result_value v
+                     where v.result_set_k = r.k and v.measure = 1 and v.channel = 0 and v.count_round = 0
+                     group by v.option_k order by 1)
+                   from contest k join election e on e.id = k.election_id
+                   join changeset c on c.id = k.changeset_id
+                   join area_code ac on ac.area_id = k.district_area_id
+                   join result_set r on r.contest_id = k.id and r.is_default and r.kind = 'counted'
+                   where c.pipeline <> %s and e.date_from = any(%s::date[]) and ac.code = any(%s)""",
+                [SOURCE, wards["day"].unique().to_list(), wards["ward_code"].drop_nulls().unique().to_list()],
+            ).fetchall()
+        }
+        doubled = (
+            wards.join(candidates.group_by("ballot").agg(pl.col("votes").sort()), on="ballot")
+            .filter(
+                pl.struct("day", "ward_code", "votes").map_elements(
+                    lambda row: (row["day"], row["ward_code"], tuple(row["votes"])) in twins,
+                    return_dtype=pl.Boolean,
+                )
+            )
+            .select(
+                "ballot",
+                key=pl.format(
+                    "{}:local:{}{}",
+                    pl.col("day").cast(pl.String),
+                    "ward_code",
+                    pl.when("by").then(pl.lit(":by")).otherwise(pl.lit("")),
+                ),
+            )
+        )
+        wards = wards.filter(~pl.col("ballot").is_in(doubled["ballot"].implode()))
+        doubled_contests = [
+            contest
+            for (contest,) in conn.execute(
+                """select x.entity_id from external_id x join changeset c on c.id = x.changeset_id
+                   join entity e on e.id = x.entity_id and e.retired_by is null
+                   where x.scheme = 'gb.contest' and x.value = any(%s) and c.pipeline = %s""",
+                [doubled["key"].to_list(), SOURCE],
+            ).fetchall()
+        ]
         defaults: dict[int, int] = {}
         handbook = {
             contest
@@ -1286,6 +1329,14 @@ def emit() -> Path:
 
         def name(entity: UUID, text: str) -> None:
             cs.add("name", entity_id=entity, text=text, lang="en", kind="official", is_preferred=True)
+
+        for contest in doubled_contests:
+            cs.add(
+                "entity_retirement",
+                entity_id=contest,
+                reason="Another pipeline holds this poll in the same ward on the same day with the same votes",
+            )
+        print(f"{len(doubled)} ballots held elsewhere with the same votes: {', '.join(doubled['ballot'])}")
 
         gb = cs.polity("GB")
         countries = {"E": cs.area("gb.country", "ENG"), "W": cs.area("gb.country", "WLS")}
@@ -1420,6 +1471,8 @@ def emit() -> Path:
         council_rows: dict[tuple[str, int, str], list[dict[str, object]]] = {}
         for row in (
             pl.read_parquet(PARSED / "leeds.parquet").filter(pl.col("year").is_in(list(full))).iter_rows(named=True)
+            if full
+            else []
         ):
             council_rows.setdefault((row["council"], row["year"], row["ward"]), []).append(row)
         used: set[tuple[str, int, str]] = set()
