@@ -844,11 +844,20 @@ def election(day: date) -> Package:
             continue
     grain = grains(year, day, cands)
     # candidates
+    unit = (
+        pl.when(pl.col("CD_CARGO") == 1)
+        .then(pl.lit("BR"))
+        .when(pl.col("CD_CARGO").is_in(STATE_OFFICES))
+        .then(pl.col("SG_UF"))
+        .otherwise(pl.col("SG_UE"))
+        .alias("unit")
+    )
     roster = (
         scan(year, "roster")
         .filter(pl.col("SQ_CANDIDATO").is_not_null())
-        .unique(["SG_UE", "CD_CARGO", "SQ_CANDIDATO"], keep="first")
-        .select("SG_UE", "CD_CARGO", "SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO")
+        .with_columns(unit)
+        .unique(["unit", "CD_CARGO", "SQ_CANDIDATO"], keep="first")
+        .select("unit", "CD_CARGO", "SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO")
     )
     people = (
         cands.with_columns(prio=priority(), lkey=listing())
@@ -879,7 +888,9 @@ def election(day: date) -> Package:
             pl.col("prio").first(),
             pl.col("nominal").sum().alias("votes"),
         )
-        .join(roster, on=["SG_UE", "CD_CARGO", "SQ_CANDIDATO"], how="left")
+        .with_columns(unit)
+        .join(roster, on=["unit", "CD_CARGO", "SQ_CANDIDATO"], how="left")
+        .drop("unit")
         .collect()
     )
     legends = (
