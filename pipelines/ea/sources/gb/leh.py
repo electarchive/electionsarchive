@@ -436,7 +436,43 @@ BY_ELECTIONS = {
     (2022, "E05004176"): "local.epping-forest.waltham-abbey-north-east.by.2022-05-05",
     (2022, "E05005379"): "local.west-lancashire.wrightington.by.2022-05-05",
 }
+SEATS = {(2021, "E05004083"): 1, (2021, "E05004091"): 1, (2021, "E05008966"): 1}
 DECLARED: dict[tuple[int, str], tuple[str, str, str, str | None, dict[str, int]]] = {
+    (2021, "E05004083"): (
+        "Castle Point Borough Council",
+        "Annual Meeting of the Council, 19 May 2021: Borough Elections, Report of the Returning Officer",
+        "https://www.castlepoint.gov.uk/documents/d/guest/annual-council-19-5-21-pdf",
+        (
+            "The House of Commons Library workbook gives this poll two seats and marks Robert Baillie elected. The "
+            "Returning Officer's report to the council on 19 May 2021 shows the ward's second vacancy was filled on a "
+            "separate by-election ballot, which Jack Fortt won, so this poll filled one seat and Andrew Thornton alone "
+            "is shown elected."
+        ),
+        {},
+    ),
+    (2021, "E05004091"): (
+        "Castle Point Borough Council",
+        "Annual Meeting of the Council, 19 May 2021: Borough Elections, Report of the Returning Officer",
+        "https://www.castlepoint.gov.uk/documents/d/guest/annual-council-19-5-21-pdf",
+        (
+            "The House of Commons Library workbook gives this poll two seats and marks Michael Dearson elected. The "
+            "Returning Officer's report to the council on 19 May 2021 shows the ward's second vacancy was filled on a "
+            "separate by-election ballot, which Sue Mumford won, so this poll filled one seat and Clive Walter alone "
+            "is shown elected."
+        ),
+        {},
+    ),
+    (2021, "E05008966"): (
+        "Democracy Club",
+        "Ridgeway, Swindon local election, 6 May 2021",
+        "https://candidates.democracyclub.org.uk/elections/local.swindon.ridgeway.2021-05-06/",
+        (
+            "The House of Commons Library workbook gives this poll two seats and marks Fiona McAnespie elected. "
+            "Democracy Club's results show one seat, won by Gary Sumner, so he alone is shown elected. They are taken "
+            "from Swindon Borough Council's results page."
+        ),
+        {},
+    ),
     (2023, "E05005531"): (
         "Oadby and Wigston Borough Council",
         "Oadby Brocks Hill Ward Results - Borough Council Elections on 4 May 2023",
@@ -839,7 +875,7 @@ def emit() -> Path:
                     named.add(ward_code)
                     name(unit, display)
                 marked = int(lines["elected"].sum())
-                seats = (ward_row["seats"] if ward_row else None) or marked
+                seats = SEATS.get((year, ward_code)) or (ward_row["seats"] if ward_row else None) or marked
                 if marked > seats:
                     ranked = lines["votes"].sort(descending=True)
                     if ranked[seats - 1] == ranked[seats]:
@@ -912,7 +948,7 @@ def emit() -> Path:
                     is_default=True,
                     completeness=1,
                 )
-                if marked > seats:
+                if marked > seats and (year, ward_code) not in SEATS:
                     cs.add(
                         "note",
                         entity_id=result_set,
@@ -1013,7 +1049,7 @@ def emit() -> Path:
                             kind="elected",
                             notes=f"Derived: the handbook marks more winners than seats; the top {seats} by votes are "
                             "shown elected."
-                            if marked > seats
+                            if marked > seats and (year, ward_code) not in SEATS
                             else None,
                         )
         return cs.write()
