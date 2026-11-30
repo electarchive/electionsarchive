@@ -20,7 +20,7 @@ from ea.sources.us.clerk import LEGISLATORS, STATES, plain
 from ea.store import DATA, connect
 
 SOURCE = "us.thea"
-VERSION = "5"
+VERSION = "6"
 APART = 24 * 365
 PARSED = DATA / "parsed" / SOURCE
 DERIVED = 1
@@ -557,8 +557,8 @@ def emit() -> Path:
                    join external_id x on x.entity_id = r.id and x.scheme = %s
                    where c.pipeline <> %s or exists (
                      select from result_set d join changeset e on e.id = d.changeset_id
-                     where d.contest_id = r.contest_id and d.id <> r.id and e.pipeline <> %s
-                       and (d.is_default or d.supersedes_id = r.id))""",
+                     where d.contest_id = r.contest_id and d.id <> r.id
+                       and (d.supersedes_id = r.id or d.is_default and e.pipeline <> %s))""",
                 [f"{SOURCE}.result_set", SOURCE, SOURCE],
             ).fetchall()
         }
