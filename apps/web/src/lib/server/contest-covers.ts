@@ -224,15 +224,23 @@ async function refillTops() {
     returning t.contest_id as id
   `);
   const remapped = await db.execute<{ id: string }>(sql`
+    with m as materialized (
+      select id, max(at) as at from (
+        select entity_id as id, recorded_from as at from entity_merge
+        union all
+        select into_id, upper(recorded) from entity_merge_history
+      ) x
+      where at > (select min(built_at) from contest_top)
+      group by id
+    )
     delete from contest_top t
     using (
-      select entity_id as id, recorded_from as at from entity_merge
-      where recorded_from > (select min(built_at) from contest_top)
-      union all
-      select into_id, upper(recorded) from entity_merge_history
-      where upper(recorded) > (select min(built_at) from contest_top)
-    ) m
-    where t.refs @> array[m.id] and t.built_at < m.at
+      select distinct r.contest_id
+      from (select contest_id, built_at, unnest(refs) as id from contest_top) r
+      join m on m.id = r.id
+      where m.at > r.built_at
+    ) s
+    where s.contest_id = t.contest_id
     returning t.contest_id as id
   `);
   const listed = await db.execute<{ id: string }>(sql`
