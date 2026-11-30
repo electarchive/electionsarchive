@@ -1,5 +1,7 @@
 import json
+import time
 from collections import defaultdict
+from datetime import date
 from itertools import pairwise
 from pathlib import Path
 from urllib.parse import urlencode
@@ -9,16 +11,19 @@ import polars as pl
 
 from ea import raw
 from ea.changeset import Changeset
-from ea.sources.br import tse_early
+from ea.sources.br import tse_1930s, tse_early
 from ea.store import DATA, connect
 
 SOURCE = "br.match"
-VERSION = "3"
+VERSION = "4"
 PARSED = DATA / "parsed" / SOURCE
 YOUNGEST = 21
 OLDEST = 75
 REDEMOCRATIZATION = 1982
 CONSECUTIVE = 12
+TWO_PARTY = ("ARENA", "MDB")
+TWO_PARTY_YEARS = range(1966, 1980)
+ACROSS = False
 STATEWIDE = ("br.tse_history", "br.tse")
 SPELLED = {"juscelino-kubistcheck-de-oliveira": "juscelino-kubitschek-de-oliveira"}
 NAMESAKES = {
@@ -41,17 +46,59 @@ OPTIONAL {{ ?item wdt:P569 ?birth }} OPTIONAL {{ ?position wdt:P1001 ?state . ?s
 LABELS = """SELECT DISTINCT ?item ?name WHERE {{ ?position wdt:P279* wd:{top} . ?item wdt:P39 ?position .
 {{ ?item rdfs:label ?name }} UNION {{ ?item skos:altLabel ?name }} UNION {{ ?item wdt:P1477 ?name }}
 FILTER(LANG(?name) IN ("pt", "pt-br", "en")) }}"""
+LIVES = """SELECT DISTINCT ?item ?birth ?death WHERE {{ ?position wdt:P279* wd:{top} . ?item wdt:P39 ?position .
+OPTIONAL {{ ?item wdt:P569 ?birth }} OPTIONAL {{ ?item wdt:P570 ?death }} }}"""
+FEDERAL = """SELECT ?item ?deputy ?birth ?death WHERE {{ ?item wdt:P7480 ?deputy .
+OPTIONAL {{ ?item wdt:P569 ?birth }} OPTIONAL {{ ?item wdt:P570 ?death }} }}"""
 TITLE = "Brazilian deputies, senators, and governors: positions held (P39), birth dates, labels, and aliases"
+CAMARA = "https://dadosabertos.camara.leg.br/"
+DEPUTIES = CAMARA + "arquivos/deputados/csv/deputados.csv"
+LEGISLATURES = range(36, 50)
+LINKS = (
+    ("camara-born", "camara:", " born "),
+    ("camara-term", "camara:", " legislature "),
+    ("wikidata-born", "wikidata:", " born "),
+    ("wikidata-held", "wikidata:", " held"),
+    ("wikidata-term", "wikidata:", " term "),
+)
+CAMARA_TITLE = "Câmara dos Deputados open data: deputies by legislature, birth and death dates"
 
 
 def _url(query: str, top: str) -> str:
     return "https://query.wikidata.org/sparql?" + urlencode({"query": query.format(top=top), "format": "json"})
 
 
+def _listing(number: int) -> str:
+    return f"{CAMARA}api/v2/deputados?idLegislatura={number}&itens=1000"
+
+
+def _legislature(year: int) -> int:
+    return {1933: 36, 1934: 37}.get(year, 38 if year < 1950 else 39 + (year - 1950) // 4)
+
+
+def _requests() -> list[tuple[str, str]]:
+    return [
+        *((_url(query, top), ".json") for top, _ in POSITIONS.values() for query in (HELD, LABELS, LIVES)),
+        (_url(FEDERAL, ""), ".json"),
+        (DEPUTIES, ".csv"),
+        *((_listing(number), ".json") for number in LEGISLATURES),
+    ]
+
+
+def _whole(path: Path) -> None:
+    json.loads(path.read_bytes())
+
+
 def fetch() -> None:
-    for top, _ in POSITIONS.values():
-        for query in (HELD, LABELS):
-            raw.fetch(SOURCE, _url(query, top), suffix=".json")
+    for url, suffix in _requests():
+        if not raw.REFETCH:
+            try:
+                raw.cached(SOURCE, url)
+                continue
+            except LookupError:
+                pass
+        raw.fetch(SOURCE, url, suffix=suffix, check=_whole if suffix == ".json" else None)
+        time.sleep(5)
 
 
 def _bindings(query: str, top: str) -> list[dict[str, str]]:
@@ -118,9 +165,260 @@ def _items() -> tuple[dict[str, list[tuple[str, str | None, int, int]]], dict[st
     return held, born, called
 
 
+def _lives() -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
+    born: dict[str, set[str]] = defaultdict(set)
+    died: dict[str, set[str]] = defaultdict(set)
+    deputy: dict[str, set[str]] = defaultdict(set)
+    rows = [row for top, _ in POSITIONS.values() for row in _bindings(LIVES, top)] + _bindings(FEDERAL, "")
+    for row in rows:
+        item = row["item"].rsplit("/", 1)[1]
+        if row.get("birth", "")[:4].isdigit():
+            born[item].add(row["birth"][:10])
+        if row.get("death", "")[:4].isdigit():
+            died[item].add(row["death"][:10])
+        if "deputy" in row:
+            deputy[item].add(row["deputy"])
+    return born, died, deputy
+
+
+def _deputies() -> tuple[
+    dict[str, tuple[str | None, str | None]],
+    dict[tuple[str, int, str | None], set[str]],
+    dict[tuple[str, str], set[str]],
+]:
+    """Read the Câmara's deputies: each deputy's birth and death dates, the deputies of each civil name, legislature,
+    and state, and the deputies of each civil name and birth date. The listing of the 1946 to 1951 legislature names
+    only 83 deputies, so a deputy missing from it whose legislatures span it, and whose civil name no other deputy
+    bears, is indexed for that legislature without a state."""
+    roster = pl.read_csv(raw.cached(SOURCE, DEPUTIES).path, separator=";", infer_schema=False).select(
+        id=pl.col("uri").str.split("/").list.last(),
+        civil=pl.col("nomeCivil").fill_null("").map_elements(tse_early.slug, return_dtype=pl.String),
+        birth=pl.col("dataNascimento").replace("", None),
+        death=pl.col("dataFalecimento").replace("", None),
+        first=pl.col("idLegislaturaInicial").cast(pl.Int32),
+        last=pl.col("idLegislaturaFinal").cast(pl.Int32),
+    )
+    lives = {deputy: (birth, death) for deputy, _, birth, death, _, _ in roster.iter_rows()}
+    civil = {deputy: name for deputy, name, *_ in roster.iter_rows()}
+    bearers: dict[str, int] = defaultdict(int)
+    for name in civil.values():
+        bearers[name] += 1
+    terms: dict[tuple[str, int, str | None], set[str]] = defaultdict(set)
+    listed: set[tuple[str, int]] = set()
+    for number in LEGISLATURES:
+        document = json.loads(raw.cached(SOURCE, _listing(number)).path.read_text(encoding="utf-8"))
+        for row in document["dados"]:
+            deputy = str(row["id"])
+            listed.add((deputy, number))
+            if civil.get(deputy):
+                terms[(civil[deputy], number, row["siglaUf"])].add(deputy)
+    for deputy, name, _, _, first, last in roster.iter_rows():
+        if name and first <= 38 <= last and (deputy, 38) not in listed and bearers[name] == 1:
+            terms[(name, 38, None)].add(deputy)
+    births: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for deputy, name, birth, *_ in roster.iter_rows():
+        if name and birth:
+            births[(name, birth)].add(deputy)
+    return lives, terms, births
+
+
+def _older(conn) -> list[tuple[str, str, str, str | None, bool]]:
+    areas = {area: uf for uf, (_, area) in tse_1930s.UNITS.items()}
+    assemblies = set(tse_1930s.ASSEMBLIES.values())
+    return [
+        (
+            person,
+            when,
+            "chamber-of-deputies" if body == tse_1930s.CHAMBER else "assembly" if body in assemblies else "council",
+            areas.get(area),
+            won,
+        )
+        for person, when, body, area, won in conn.execute(
+            """
+            select cy.person_id::text, e.date_from::text, c.body_id::text, c.district_area_id::text,
+              exists (select from outcome w join result_set r on r.id = w.result_set_id and r.is_default
+                      where w.option_id = o.id and w.kind = 'elected')
+            from candidacy cy
+            join changeset s on s.id = cy.changeset_id and s.pipeline = %s
+            join contest_option o on o.id = cy.option_id
+            join contest c on c.id = o.contest_id
+            join election e on e.id = c.election_id
+            """,
+            [tse_1930s.SOURCE],
+        ).fetchall()
+    ]
+
+
+def _found(
+    slugs: set[str],
+    terms: list[tuple[str, str | None, int]],
+    years: set[int],
+    held: dict[str, list[tuple[str, str | None, int, int]]],
+    called: dict[str, set[str]],
+    born: dict[str, set[int]],
+) -> set[str]:
+    first = min(year for _, _, year in terms)
+    return {
+        item
+        for slug in slugs
+        for item in called.get(slug, ())
+        if any(
+            office == kind and where in (None, uf) and start <= year + POSITIONS[office][1] and end >= year + 1
+            for office, uf, year in terms
+            for kind, where, start, end in held.get(item, ())
+        )
+        and all(first - born_in >= YOUNGEST - 3 for born_in in born.get(item, ()))
+        and (not born.get(item) or not years or bool(born[item] & years))
+    }
+
+
+def anchored(
+    races: dict[str, list[tuple[str, str, str | None, str, bool]]],
+    slugs: dict[str, set[str]],
+    births: dict[str, set[str]],
+    items: dict[str, set[str]],
+    deputies: tuple[
+        dict[str, tuple[str | None, str | None]],
+        dict[tuple[str, int, str | None], set[str]],
+        dict[tuple[str, str], set[str]],
+    ],
+    wikidata: tuple[
+        dict[str, list[tuple[str, str | None, int, int]]],
+        dict[str, set[str]],
+        dict[str, set[int]],
+        dict[str, set[str]],
+        dict[str, set[str]],
+        dict[str, set[str]],
+    ],
+) -> tuple[list[tuple[list[str], str, dict[str, list[str]]]], dict[str, int]]:
+    """Join persons through a Câmara deputy or a Wikidata item that both records name.
+
+    Each race is (date, office, state, pipeline, won). A person of br.tse_early or br.tse_1930s finds a deputy when
+    its full name is the deputy's civil name and the deputy sat for the race's state in the legislature it elected,
+    and finds an item when it won an office that the item held for that state in that term under a label that is its
+    name. Any person with one birth date finds the deputy of its civil name born that day, and the item of its name
+    with that birth date (not January 1, which stands for a year) that held an office in one of its states or sat in
+    the Câmara. A person also finds the items it holds, and an item finds the deputy whose id it carries. Only one
+    deputy or item may answer each question. A group that these links join, and that holds a person of br.tse_early
+    or br.tse_1930s, merges when it names one deputy and one item at most, its birth dates agree with each other and
+    with the deputy's and the item's, no two of its persons ran on the same day, every race falls at ages 18 to 95,
+    and none falls more than a year after a death the deputy or the item records.
+    """
+    lives, terms, born_on = deputies
+    held, called, born_in, born_days, died, deputy_of = wikidata
+    early = (tse_early.SOURCE, tse_1930s.SOURCE)
+    parent: dict[str, str] = {}
+
+    def find(node: str) -> str:
+        while parent.get(node, node) != node:
+            parent[node] = parent.get(parent[node], parent[node])
+            node = parent[node]
+        return node
+
+    def union(a: str, b: str) -> None:
+        a, b = find(a), find(b)
+        if a != b:
+            parent[a] = b
+
+    links: dict[str, list[str]] = defaultdict(list)
+
+    def link(person: str, anchor: str, why: str) -> None:
+        links[person].append(f"{anchor} {why}")
+        union(person, anchor)
+
+    for person, run in races.items():
+        names = slugs.get(person, set())
+        for when, office, uf, pipeline, _ in run:
+            if pipeline in early and office == "chamber-of-deputies":
+                number = _legislature(int(when[:4]))
+                for name in names:
+                    found = terms.get((name, number, uf), set()) or terms.get((name, number, None), set())
+                    if len(found) == 1:
+                        link(person, f"camara:{next(iter(found))}", f"{when[:4]} {uf} legislature {number}")
+        wins = [
+            (office, uf, int(when[:4]))
+            for when, office, uf, pipeline, won in run
+            if pipeline in early and won and office in POSITIONS
+        ]
+        if wins:
+            years = {int(day[:4]) for day in births.get(person, ())}
+            found = _found(names, wins, years, held, called, born_in)
+            if len(found) == 1:
+                link(
+                    person, f"wikidata:{found.pop()}", "term " + " ".join(sorted({f"{o} {u} {y}" for o, u, y in wins}))
+                )
+        if len(births.get(person, ())) == 1:
+            day = next(iter(births[person]))
+            states = {uf for _, _, uf, _, _ in run}
+            for name in names:
+                found = born_on.get((name, day), set())
+                if len(found) == 1:
+                    link(person, f"camara:{next(iter(found))}", f"born {day}")
+                if not day.endswith("-01-01"):
+                    found = {
+                        item
+                        for item in called.get(name, ())
+                        if born_days.get(item) == {day}
+                        and (deputy_of.get(item) or any(where in states for _, where, _, _ in held.get(item, ())))
+                    }
+                    if len(found) == 1:
+                        link(person, f"wikidata:{found.pop()}", f"born {day}")
+        for item in items.get(person, ()):
+            link(person, f"wikidata:{item}", "held")
+    for item, numbers in deputy_of.items():
+        for number in numbers:
+            union(f"wikidata:{item}", f"camara:{number}")
+    groups: dict[str, set[str]] = defaultdict(set)
+    for node in [*links, *parent]:
+        groups[find(node)] |= {node, find(node)}
+    merged: list[tuple[list[str], str, dict[str, list[str]]]] = []
+    refused: dict[str, int] = defaultdict(int)
+    for nodes in groups.values():
+        people = sorted(node for node in nodes if not node.startswith(("camara:", "wikidata:")))
+        if len(people) < 2 or not any(race[3] in early for person in people for race in races[person]):
+            continue
+        numbers = {node.removeprefix("camara:") for node in nodes if node.startswith("camara:")}
+        held_items = {node.removeprefix("wikidata:") for node in nodes if node.startswith("wikidata:")}
+        days = {day for person in people for day in births.get(person, ())}
+        if numbers:
+            birth, death = lives.get(next(iter(numbers)), (None, None))
+        else:
+            birth, death = None, None
+        known = days | ({birth} if birth else set())
+        item_years = {day[:4] for item in held_items for day in born_days.get(item, ())}
+        deaths = sorted({day for item in held_items for day in died.get(item, ())} | ({death} if death else set()))
+        dates = [race[0] for person in people for race in races[person]]
+        on: dict[str, set[str]] = defaultdict(set)
+        for person in people:
+            for race in races[person]:
+                on[race[0]].add(person)
+        why = (
+            "two deputies"
+            if len(numbers) > 1
+            else "two items"
+            if len(held_items) > 1
+            else "birth dates differ"
+            if len(known) > 1 or (known and item_years and {day[:4] for day in known} != item_years)
+            else "same day"
+            if any(len(runners) > 1 for runners in on.values())
+            else "ran after death"
+            if deaths and max(dates) > f"{int(deaths[0][:4]) + 1}{deaths[0][4:]}"
+            else "age"
+            if (known or item_years)
+            and any(not 18 <= int(when[:4]) - int(min(known or item_years)[:4]) <= 95 for when in dates)
+            else None
+        )
+        if why:
+            refused[why] += 1
+            continue
+        anchor = " ".join([*(f"camara {number}" for number in numbers), *(f"wikidata {item}" for item in held_items)])
+        merged.append((people, anchor, {person: sorted(links[person]) for person in people}))
+    return merged, refused
+
+
 def cross_state(
     careers: list[tuple[str, str, int, int, int, set[str], set[str]]],
-    births: dict[str, set[int]],
+    births: dict[str, set[date]],
     items: dict[str, set[str]],
 ) -> dict[str, str]:
     """Join persons who share a full name across states when the name is unique nationwide among plausible ages.
@@ -128,9 +426,10 @@ def cross_state(
     Each career is (person, name slug, first year, last year, candidacies, parties at the first race, parties at the
     last race). A name's persons merge only when, ordered by first year, each career ends before the next begins, every
     neighboring pair shares a Wikidata item or, within CONSECUTIVE years, a party between the earlier person's last
-    race and the later person's first, and no two persons hold different items or different birth years. A shared
-    item bridges any gap, such as an exile under the military regime. A name with any other plausible namesake, or
-    any pair that fails, is left apart.
+    race and the later person's first, and no two persons hold different items or different birth dates. ARENA and
+    MDB, the only parties from 1966 to 1979, link no pair whose seam falls in those years. A shared item bridges any
+    gap, such as an exile under the military regime. A name with any other plausible namesake, or any pair that
+    fails, is left apart.
     """
     by_name: dict[str, list[tuple[str, str, int, int, int, set[str], set[str]]]] = defaultdict(list)
     for career in careers:
@@ -139,7 +438,9 @@ def cross_state(
     for group in by_name.values():
         anchor = min(career[2] for career in group)
         group = [
-            career for career in group if all(YOUNGEST <= anchor - born <= OLDEST for born in births.get(career[0], ()))
+            career
+            for career in group
+            if all(YOUNGEST <= anchor - born.year <= OLDEST for born in births.get(career[0], ()))
         ]
         if len(group) < 2:
             continue
@@ -151,10 +452,15 @@ def cross_state(
         if any(a and b and not a & b for i, a in enumerate(held) for b in held[i + 1 :]):
             continue
         known = [births[person] for person in people if births.get(person)]
-        if any(not a & b for i, a in enumerate(known) for b in known[i + 1 :]):
+        if any(a != b for i, a in enumerate(known) for b in known[i + 1 :]):
             continue
         if not all(
-            held[i] & held[i + 1] or (before[6] & after[5] and after[2] - before[3] <= CONSECUTIVE)
+            held[i] & held[i + 1]
+            or (
+                before[6]
+                & after[5] - (set(TWO_PARTY) if before[3] in TWO_PARTY_YEARS or after[2] in TWO_PARTY_YEARS else set())
+                and after[2] - before[3] <= CONSECUTIVE
+            )
             for i, (before, after) in enumerate(pairwise(group))
         ):
             continue
@@ -178,6 +484,17 @@ def emit() -> Path:
             while person in merged:
                 person = merged[person]
             return person
+
+        for (waiting,) in conn.execute(
+            "select id::text from changeset where status = 'pending_review' and pipeline <> %s", [SOURCE]
+        ).fetchall():
+            staged = DATA / "changesets" / waiting / "entity_merge.parquet"
+            if staged.exists():
+                for entity, into in (
+                    pl.read_parquet(staged).select(pl.col("entity_id", "into_id").cast(pl.String)).iter_rows()
+                ):
+                    if entity not in merged and root(into) != entity:
+                        merged[entity] = into
 
         candidacies = _candidacies(conn)
         roots = pl.DataFrame({"person": candidacies["person"].unique()}).with_columns(
@@ -283,6 +600,12 @@ def emit() -> Path:
             f"in their state, {chosen['root'].n_unique()} matched to {chosen['later'].n_unique()} later people"
         )
         survivors = dict(chosen.select("root", "later").iter_rows())
+        rules = {
+            person: ("state", f"{uf} {slug} {first}-{last}, later {later}")
+            for person, uf, slug, first, last, later in chosen.select(
+                "root", "uf", "slug", "first", "last", "later"
+            ).iter_rows()
+        }
         keyed = conn.execute(
             "select value, entity_id::text from external_id where scheme = %s", [f"{tse_early.SOURCE}.person"]
         ).fetchall()
@@ -298,6 +621,7 @@ def emit() -> Path:
             survivor = min(group, key=lambda person: (person not in returning, person))
             for person in group - {survivor}:
                 survivors[person] = survivor
+                rules[person] = ("national", value)
 
         def settle() -> None:
             for person in list(survivors):
@@ -322,7 +646,7 @@ def emit() -> Path:
                 wins.select("root", slug="ballot").filter(pl.col("slug").str.contains("-")),
             ]
         ).unique()
-        terms_of: dict[str, list[tuple[str, str, int]]] = defaultdict(list)
+        terms_of: dict[str, list[tuple[str, str | None, int]]] = defaultdict(list)
         for person, office, uf, year in wins.select("root", "office", "uf", "year").unique().iter_rows():
             terms_of[person].append((office, uf, year))
         slugs_of = {
@@ -341,62 +665,104 @@ def emit() -> Path:
             }
             found_by: dict[str, set[str]] = defaultdict(set)
             for person, slugs in slugs_of.items():
-                terms = terms_of[person]
-                first = min(year for _, _, year in terms)
                 survivor = survivors.get(person, person)
-                found = {
-                    item
-                    for slug in slugs
-                    for item in called.get(slug, ())
-                    if any(
-                        office == kind
-                        and where in (None, uf)
-                        and start <= year + POSITIONS[office][1]
-                        and end >= year + 1
-                        for office, uf, year in terms
-                        for kind, where, start, end in held.get(item, ())
-                    )
-                    and all(first - born_in >= YOUNGEST - 3 for born_in in born.get(item, ()))
-                    and (not born.get(item) or not birth_years.get(survivor) or born[item] & birth_years[survivor])
-                }
+                found = _found(set(slugs), terms_of[person], birth_years.get(survivor, set()), held, called, born)
                 if len(found) == 1:
                     found_by[found.pop()].add(survivor)
             return found_by
 
-        everyone = candidacies.with_columns(
-            final=pl.col("root").map_elements(lambda person: survivors.get(person, person), return_dtype=pl.String)
-        )
-        careers = []
-        for person, slug, first, last, count, first_parties, last_parties in (
-            everyone.join(names.select("root", "slug").unique(), on="root")
-            .group_by("final", "slug")
-            .agg(
-                first=pl.col("year").min(),
-                last=pl.col("year").max(),
-                count=pl.len(),
-                first_parties=pl.col("party").filter(pl.col("year") == pl.col("year").min()).drop_nulls().unique(),
-                last_parties=pl.col("party").filter(pl.col("year") == pl.col("year").max()).drop_nulls().unique(),
+        if ACROSS:
+            everyone = candidacies.with_columns(
+                final=pl.col("root").map_elements(lambda person: survivors.get(person, person), return_dtype=pl.String)
             )
-            .iter_rows()
-        ):
-            careers.append((person, slug, first, last, count, set(first_parties), set(last_parties)))
-        slug_people = defaultdict(set)
-        for person, slug, *_ in careers:
-            slug_people[slug].add(person)
-        careers = [career for career in careers if len(slug_people[career[1]]) > 1]
-        items_of: dict[str, set[str]] = defaultdict(set)
+            careers = []
+            for person, slug, first, last, count, first_parties, last_parties in (
+                everyone.join(names.select("root", "slug").unique(), on="root")
+                .group_by("final", "slug")
+                .agg(
+                    first=pl.col("year").min(),
+                    last=pl.col("year").max(),
+                    count=pl.len(),
+                    first_parties=pl.col("party").filter(pl.col("year") == pl.col("year").min()).drop_nulls().unique(),
+                    last_parties=pl.col("party").filter(pl.col("year") == pl.col("year").max()).drop_nulls().unique(),
+                )
+                .iter_rows()
+            ):
+                careers.append((person, slug, first, last, count, set(first_parties), set(last_parties)))
+            slug_people = defaultdict(set)
+            for person, slug, *_ in careers:
+                slug_people[slug].add(person)
+            careers = [career for career in careers if len(slug_people[career[1]]) > 1]
+            items_of: dict[str, set[str]] = defaultdict(set)
+            for item, entity in taken.items():
+                items_of[survivors.get(entity, entity)].add(item)
+            for item, people in claim().items():
+                for person in people:
+                    items_of[person].add(item)
+            births_of: dict[str, set[date]] = defaultdict(set)
+            for person, days in births.iter_rows():
+                births_of[survivors.get(person, person)] |= set(days)
+            across = cross_state(careers, births_of, items_of)
+            survivors.update(across)
+            rules.update({person: ("across", "") for person in across})
+            settle()
+            print(f"{len(across)} persons merged across states by a shared full name")
+
+        def final(person: str) -> str:
+            return survivors.get(root(person), root(person))
+
+        races: dict[str, list[tuple[str, str, str | None, str, bool]]] = defaultdict(list)
+        for person, pipeline, key, uf, elected in candidacies.select(
+            "root", "pipeline", "key", "uf", "elected"
+        ).iter_rows():
+            when, office = key.split(":")[:2]
+            races[final(person)].append((when, office, uf, pipeline, elected))
+        older = _older(conn)
+        for person, when, office, uf, won in older:
+            races[final(person)].append((when, office, uf, tse_1930s.SOURCE, won))
+        slugs: dict[str, set[str]] = defaultdict(set)
+        days: dict[str, set[str]] = defaultdict(set)
+        for person, birth, name in conn.execute(
+            """select p.id::text, p.birth_date::text, n.text from person p
+               join name n on n.entity_id = p.id and n.kind = 'official' where p.id = any(%s::uuid[])""",
+            [list({person for person, *_ in older})],
+        ).fetchall():
+            slugs[final(person)].add(tse_early.slug(name))
+            if birth:
+                days[final(person)].add(birth)
+        for person, birth, slug in names.iter_rows():
+            slugs[final(person)].add(slug)
+            if birth:
+                days[final(person)].add(birth.isoformat())
+        holds: dict[str, set[str]] = defaultdict(set)
         for item, entity in taken.items():
-            items_of[survivors.get(entity, entity)].add(item)
-        for item, people in claim().items():
+            holds[final(entity)].add(item)
+        groups, refused = anchored(races, slugs, days, holds, _deputies(), (held, called, born, *_lives()))
+
+        def rank(person: str) -> tuple[bool, int, int, str]:
+            pipelines = {race[3] for race in races[person]}
+            order = next((i for i, name in enumerate(STATEWIDE[::-1] + ("br.municipais",)) if name in pipelines), 3)
+            return (not holds.get(person), order, -len(races[person]), person)
+
+        for people, anchor, found in groups:
+            survivor = min(people, key=rank)
+            evidence = "; ".join(f"{person}: {', '.join(found[person])}" for person in people)
             for person in people:
-                items_of[person].add(item)
-        births_of = defaultdict(set)
-        for person, days in births.iter_rows():
-            births_of[survivors.get(person, person)] |= {day.year for day in days}
-        across = cross_state(careers, births_of, items_of)
-        survivors.update(across)
+                if person != survivor:
+                    survivors[person] = survivor
+                    rules[person] = (
+                        next(
+                            label
+                            for label, start, marker in LINKS
+                            if any(link.startswith(start) and marker in link for link in found[person])
+                        ),
+                        f"{anchor}; {evidence}",
+                    )
         settle()
-        print(f"{len(across)} persons merged across states by a shared full name")
+        print(
+            f"{len(groups)} groups of {sum(len(people) for people, _, _ in groups)} persons joined through a Câmara "
+            f"deputy or a Wikidata item; refused: {dict(refused)}"
+        )
         claims = claim()
         holders = {survivors.get(entity, entity) for entity in holding}
         linked = {
@@ -418,9 +784,9 @@ def emit() -> Path:
                 "in the same state, were 21 to 75 at the earlier person's first election, and are the only such "
                 "namesake, when they also share a party or a ballot name, or ran again by 1994, or both won; "
                 "presidential and vice-presidential candidates of 1945 to 1989 merged with the state candidates "
-                "who share their full name; candidates who share a full name that no other candidate of a plausible "
-                "age bears, and whose careers in different states follow one another, merged when a Wikidata item "
-                "or a party links them; "
+                "who share their full name; candidates of 1933 to 1990 merged with the other records of the same "
+                "Câmara deputy or Wikidata item, found by their name, state, and legislature or term, or by their "
+                "name and birth date, when no birth date, death date, or race of the group disagrees; "
                 "winners of 1945 to 1990 linked to the Wikidata item whose label or alias is their full or ballot "
                 "name and that held the same office for the same state in that term"
             ),
@@ -429,11 +795,11 @@ def emit() -> Path:
         )
         for person, survivor in survivors.items():
             cs.merge(UUID(person), UUID(survivor))
-        if linked:
-            source = cs.source("Wikidata", TITLE)
+        if linked or groups:
+            wikidata = cs.source("Wikidata", TITLE)
             cs.add(
                 "source",
-                id=source,
+                id=wikidata,
                 kind="wikidata",
                 publisher="Wikidata",
                 title=TITLE,
@@ -441,9 +807,25 @@ def emit() -> Path:
                 license="CC0 1.0",
                 license_url="https://creativecommons.org/publicdomain/zero/1.0/",
             )
-            for top, _ in POSITIONS.values():
-                for query in (HELD, LABELS):
-                    cs.artifact(raw.cached(SOURCE, _url(query, top)), source)
+            camara = cs.source("Câmara dos Deputados", CAMARA_TITLE)
+            if groups:
+                cs.add(
+                    "source",
+                    id=camara,
+                    kind="official_body",
+                    publisher="Câmara dos Deputados",
+                    title=CAMARA_TITLE,
+                    url=f"{CAMARA}swagger/api.html",
+                )
+            for url, _ in _requests():
+                if not url.startswith(CAMARA) or groups:
+                    cs.artifact(raw.cached(SOURCE, url), camara if url.startswith(CAMARA) else wikidata)
             for person, item in sorted(linked.items()):
                 cs.add("external_id", entity_id=UUID(person), scheme="wikidata", value=item)
-        return cs.write()
+        folder = cs.write()
+        pl.DataFrame(
+            [(person, survivor, *rules.get(person, ("", ""))) for person, survivor in sorted(survivors.items())],
+            schema=["duplicate", "survivor", "rule", "evidence"],
+            orient="row",
+        ).write_csv(folder / "merges.tsv.gz", separator="\t", compression="gzip", check_extension=False)
+        return folder
