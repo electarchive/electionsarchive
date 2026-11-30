@@ -57,10 +57,8 @@ COUNT_THEMES = {"T1": "115年直轄市議員選舉", "T2": "115年縣市議員�
 COUNT_TYPES = {"T1": "區域", "T2": "平地原住民", "T3": "山地原住民"}
 
 
-def counted(day: str) -> bool:
-    from ea.sources.tw import cec_count
-
-    return day == cec_count.DAY
+def counted(subject: str, day: str) -> bool:
+    return subject in COUNT and "theme_id" not in next(iter(themes(subject)[day].values()))
 
 
 def list_url(subject: str) -> str:
@@ -79,9 +77,9 @@ def themes(subject: str) -> dict[str, dict[str, dict[str, object]]]:
             found.setdefault(item["vote_date"], {})[
                 type_ + ":" + str(item["legislator_desc"]) if subject == "T9" and type_ == "T2" else type_
             ] = item
-    if subject in COUNT:
-        from ea.sources.tw import cec_count
+    from ea.sources.tw import cec_count
 
+    if subject in COUNT and cec_count.DAY not in found:
         found[cec_count.DAY] = {
             type_: {"theme_name": COUNT_THEMES[subject], "legislator_desc": desc, "legislator_type_id": type_}
             for type_, desc in COUNT_TYPES.items()
@@ -140,7 +138,7 @@ def county_codes(subject: str, day: str, type_: str) -> dict[str, str]:
 
 
 def urls(subject: str, day: str) -> list[str]:
-    if counted(day):
+    if counted(subject, day):
         from ea.sources.tw import cec_count
 
         return cec_count.council_urls(COUNT[subject])
@@ -168,7 +166,7 @@ def urls(subject: str, day: str) -> list[str]:
 
 def fetch() -> None:
     for subject, day in elections():
-        if counted(day):
+        if counted(subject, day):
             continue
         files = urls(subject, day)
         for url in files:
@@ -207,7 +205,7 @@ def candidates(subject: str, day: str) -> dict[Key, list[dict[str, object]]]:
     """Every contest of an election as (contest type, county, district number) -> the candidates the Commission lists
     with their totals, in ballot order."""
     found: dict[Key, list[dict[str, object]]] = {}
-    if counted(day):
+    if counted(subject, day):
         from ea.sources.tw import cec_count
 
         return {
@@ -259,7 +257,7 @@ def one_each(rows: list[dict[str, object]]) -> list[dict[str, object]]:
 def profiles(subject: str, day: str) -> dict[tuple[str, str], dict[str, object]]:
     """(contest type, county) -> the Commission's county totals of ballots, for the contests that fill a county."""
     found: dict[tuple[str, str], dict[str, object]] = {}
-    if counted(day):
+    if counted(subject, day):
         from ea.sources.tw import cec_count
 
         return {
@@ -639,7 +637,7 @@ def top_tables(subject: str, day: str, covered: set[Key]) -> list[Table]:
 def tables(subject: str, day: str) -> dict[Key, Table]:
     """Every contest of an election with its rows at the finest unit the Commission publishes."""
     found: dict[Key, Table] = {}
-    if counted(day):
+    if counted(subject, day):
         from ea.sources.tw import cec_count
 
         return {
@@ -894,6 +892,12 @@ def label(subject: str, day: str, type_: str, county: str, number_: int, count: 
     )
 
 
+def unit_noun(subject: str, day: str) -> str:
+    if counted(subject, day):
+        return "township or district"
+    return "polling station" if has_bulk(subject, day) else "village or township"
+
+
 def election(subject: str, day: str) -> Package:
     year = day[:4]
     when = date.fromisoformat(day)
@@ -901,8 +905,7 @@ def election(subject: str, day: str) -> Package:
     p = Package(
         package_key(subject, day),
         SOURCE,
-        f"The {year} Taiwanese {noun} by {'polling station' if has_bulk(subject, day) else 'village or township'} "
-        "from the Central Election Commission",
+        f"The {year} Taiwanese {noun} by {unit_noun(subject, day)} from the Central Election Commission",
         depends=[f"{SOURCE}/geo", f"{SOURCE}/registry"],
     )
     p.external.add(TAIWAN)
@@ -1033,7 +1036,7 @@ def contest_values(
     contest = key("contest", subject, day, tag)
     result_set = key("result_set", subject, day, tag)
     name_en, name_zh, slug = label(subject, day, type_, county, number_, counts[type_, county])
-    preliminary = counted(day)
+    preliminary = counted(subject, day)
     seats = int(str(rows[0]["seats"])) if preliminary else sum(1 for row in rows if row["is_victor"] == "*")
     area = district_area(subject, day, county, type_, number_)
     p.add(

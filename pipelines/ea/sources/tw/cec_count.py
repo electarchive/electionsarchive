@@ -18,7 +18,7 @@ import polars as pl
 from ea import raw
 from ea.package import Package
 from ea.sources.tw.cec import CEC, SOURCE, TAIWAN, Cand, Contest, area, key, text
-from ea.sources.tw.cec_referendum import ANSWERS, NOTE, SYSTEM, label
+from ea.sources.tw.cec_referendum import ANSWERS, NOTE, SYSTEM, cases, label
 
 SITE = "https://vote.cec.gov.tw/"
 LOCAL = f"{SITE}2026-local/"
@@ -147,6 +147,13 @@ def accounting(row: list[str]) -> dict[int, int]:
     return {2: count(row[1]), 3: count(row[2]), 4: count(row[3]), 5: count(row[4])}
 
 
+def balanced(where: str, votes: list[int], totals: dict[int, int]) -> None:
+    """Fail on figures that cannot be the registered voters, ballots cast, and valid and invalid ballots in that
+    order, which is what a change in the overview page's columns would give."""
+    if sum(votes) != totals[4] or totals[4] > totals[3] or totals[3] > totals[2]:
+        raise ValueError(f"{where}: the candidate votes and the overview's columns do not balance: {totals}")
+
+
 @functools.cache
 def contests(subject: str) -> list[Contest]:
     out: list[Contest] = []
@@ -173,7 +180,9 @@ def contests(subject: str) -> list[Contest]:
                     "registered": have[2],
                 }
             )
-        out.append(Contest(county, cands, accounting(overview["總計"]), rows))
+        totals = accounting(overview["總計"])
+        balanced(county, [c.votes for c in cands], totals)
+        out.append(Contest(county, cands, totals, rows))
     return out
 
 
@@ -268,6 +277,7 @@ def council_contests(subject: str) -> list[CouncilContest]:
                     }
                 )
             total = accounting(overview["總計"])
+            balanced(f"{county} {c.type_} {c.number}", [x.votes for x in cands], total)
             out.append(
                 CouncilContest(
                     (c.type_, county, c.number),
@@ -320,7 +330,11 @@ def ref_figures(url: str) -> list[int]:
     if found is None or found.group(1) != found.group(2):
         raise ValueError(f"{url}: not every polling station has reported")
     cells = [cell for row in rows_of(html) for cell in row if re.fullmatch(r"[\d,]+", cell)]
-    return [count(cell) for cell in cells[:6]]
+    figures = [count(cell) for cell in cells[:6]]
+    agree, disagree, valid, invalid, cast, registered = figures
+    if agree + disagree != valid or valid + invalid > cast or cast > registered:
+        raise ValueError(f"{url}: the figures are not agree, disagree, valid, invalid, cast, and registered: {figures}")
+    return figures
 
 
 COUNT_NOTE = (
@@ -337,15 +351,22 @@ def question() -> str:
     return found.group(1)
 
 
+def official() -> bool:
+    return any(case.day == DAY for case in cases())
+
+
 def packages() -> list[str]:
-    return [f"tw.cec/referendum-{DAY}"]
+    return [] if official() else [f"tw.cec/referendum-{DAY}"]
 
 
 def parse() -> None:
-    referendum().write()
+    if not official():
+        referendum().write()
 
 
 def registry(p: Package) -> None:
+    if official():
+        return
     for url in ref_urls():
         p.artifact(raw.cached(SOURCE, url), CEC)
 
