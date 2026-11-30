@@ -20,7 +20,7 @@ from ea.sources.us.clerk import LEGISLATORS, STATES, plain
 from ea.store import DATA, connect
 
 SOURCE = "us.thea"
-VERSION = "3"
+VERSION = "4"
 APART = 24 * 365
 PARSED = DATA / "parsed" / SOURCE
 DERIVED = 1
@@ -58,6 +58,7 @@ ERAS = {
     "free-soil-party": (1848, 1854),
     "greenback-party": (1874, 1888),
 }
+LATER = {"PA:union-labor": 1906, "MN:union-labor": 1918}
 NAMES = {
     "socialist-party-of-america": "Socialist Party of America",
     "socialist-labor-party-of-america": "Socialist Labor Party of America",
@@ -320,6 +321,8 @@ def parse() -> None:
                     independent = True
                 elif code not in (3999, 4000) and label:
                     party = f"{state}:{slug(label.title())}"
+                if party in LATER and year >= LATER[party]:
+                    party = f"{party}-{LATER[party]}"
             rows.append(
                 {
                     "chamber": chamber,
