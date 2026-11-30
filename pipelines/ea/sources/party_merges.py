@@ -11,7 +11,7 @@ from ea.sources import wikidata
 from ea.store import Connection, connect
 
 SOURCE = "party_merges"
-VERSION = "11"
+VERSION = "12"
 SAME = Path(__file__).with_name("party_same.tsv")
 APART = Path(__file__).with_name("party_apart.tsv")
 COLUMNS = (
