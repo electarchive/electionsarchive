@@ -10,8 +10,10 @@ districts and repeat vote in Baurci, are staged as preliminary counts of the pro
 Gagauzia's Central Electoral Council declares the results in decisions it publishes as text on the CEC's site for
 regional electoral bodies: the tabulation protocol of the Bashkan election, and for each district of the People's
 Assembly the decision that confirms the deputy elected or declares the vote invalid. Each declared contest gets an
-official result set with the decision's figures and outcomes, cited to the decision. The protocols of the districts
-that went to a second round were published only as scans and are not read here, so those districts stay preliminary.
+official result set with the decision's figures and outcomes, cited to the decision. The 21 districts that went to a
+second round have no such decision; their district electoral councils' tabulation protocols, which the Central
+Electoral Commission publishes as scans, were read into ``gagauzia.json`` with the page and box of each number, and
+give those districts' official result sets and the two candidates each sends to the second round.
 
 Gagauzia's own Central Electoral Commission published the Bashkan election of 30 April and 14 May 2023 only as scanned
 protocols: its own autonomy-wide protocol and those of the three district electoral councils (Comrat, Ceadîr-Lunga,
@@ -104,6 +106,7 @@ def key(kind: str, *parts: object) -> str:
 CEC_SOURCE = key("source", "cec")
 CECG_SOURCE = key("source", "cecg")
 MSK_SOURCE = key("source", "msk")
+PROTOCOLS_SOURCE = key("source", "cec-protocols")
 ASSEMBLY = key("body", "assembly")
 BASHKAN = key("office", "bashkan")
 SYSTEM = key("electoral_system", "two-round")
@@ -153,6 +156,14 @@ INVALID_METHOD = (
     "council's tabulation protocol: the voters on the basic electoral lists (stored as registered voters) and the "
     "voters who took part (stored as ballots cast). The decision gives no candidate's votes."
 )
+DISTRICT_SCAN_METHOD = (
+    "Read from the district electoral council's tabulation protocol, as the Central Electoral Commission publishes it "
+    "as a scan: two independent readings of the page images, reconciled against the protocol's own formulas and "
+    "printed totals, with every candidate's votes equal to the results portal's count. Registered voters are the "
+    "voters on the basic lists plus those on the supplementary lists; voters are those who received a ballot; ballots "
+    "cast are the voters who took part. Each number cites its page and the protocol's cell. The outcomes are the two "
+    "candidates the protocol sends to the second round."
+)
 SCAN_METHOD = (
     "Read from the scanned protocols that Gagauzia's Central Electoral Commission published: the three district "
     "electoral councils' protocols (Comrat, Ceadîr-Lunga, and Vulcănești) give the values by district, and the "
@@ -188,6 +199,7 @@ def fetch() -> None:
     for count in scans()["rounds"]:
         for protocol in count["protocols"]:
             raw.fetch(SOURCE, protocol["url"], suffix=".pdf")
+    raw.fetch_many(SOURCE, [p["url"] for p in scans()["assembly2026"]["protocols"]], suffix=".pdf", workers=1)
 
 
 def parse() -> None:
@@ -257,6 +269,16 @@ def registry() -> Package:
         url=CECG_DECISIONS,
         license="Official publication; reuse terms are not stated",
         attribution="Consiliul Electoral Central al Găgăuziei",
+    )
+    p.add(
+        "source",
+        id=PROTOCOLS_SOURCE,
+        kind="official_body",
+        publisher="Comisia Electorală Centrală a Republicii Moldova",
+        title="Scanned tabulation protocols of the People's Assembly districts of Gagauzia, 15 November 2026",
+        url=scans()["assembly2026"]["page"],
+        license="Official publication; reuse terms are not stated",
+        attribution="Comisia Electorală Centrală a Republicii Moldova",
     )
     p.add(
         "source",
@@ -529,6 +551,9 @@ def _assembly_2026(p: Package, day: str, first: date) -> None:
         raise ValueError("the portal does not list districts 1 to 35")
     totals = {"registered": 0, "voters": 0}
     declared = {number: found for number, found in declarations(day).items() if number is not None}
+    scanned = {protocol["district"]: protocol for protocol in scans()["assembly2026"]["protocols"]}
+    if set(declared) & set(scanned):
+        raise ValueError(f"districts both declared and scanned: {sorted(set(declared) & set(scanned))}")
     for district in districts:
         number = int(district["number"])
         name = f"assembly{day}-{number}"
@@ -580,11 +605,14 @@ def _assembly_2026(p: Package, day: str, first: date) -> None:
                 value=int(candidate["votes"]),
             )
         found = declared.pop(number, None)
-        _pending(p, result_set, found is not None)
+        protocol = scanned.pop(number, None)
+        _pending(p, result_set, found is not None or protocol is not None)
         if found is not None:
             _official(p, name, election, contest, unit, district["candidates"], options, found)
-    if declared:
-        raise ValueError(f"declarations name districts the portal does not list: {sorted(declared)}")
+        if protocol is not None:
+            _scanned(p, name, election, contest, unit, district["candidates"], options, protocol)
+    if declared or scanned:
+        raise ValueError(f"declarations name districts the portal does not list: {sorted({*declared, *scanned})}")
     expected = _accounting_2026(data["totals"] | {"dbName": "the autonomy"})
     if (totals["registered"], totals["voters"]) != expected:
         raise ValueError(f"the districts add up to {totals}, the portal's totals are {expected}")
@@ -772,14 +800,14 @@ def _pending(p: Package, result_set: str, declared: bool, runoff: bool = False) 
         id=key("note", result_set, "pending"),
         entity_id=result_set,
         kind="caveat",
-        body_md="Preliminary results. The figures and outcomes that Gagauzia's Central Electoral Council declared are "
-        "in the official result set."
+        body_md="Preliminary results. The figures and outcomes that the electoral authorities declared are in the "
+        "official result set."
         if declared
         else "Preliminary count of the protocols received so far. No outcome is stored until the electoral "
         "authorities declare who was elected."
         if runoff
-        else "Preliminary results. No outcome is stored: Gagauzia's Central Electoral Council published the "
-        "tabulation protocols of the districts that went to a second round only as scans, which are not read here.",
+        else "Preliminary results. No outcome is stored until the electoral authorities declare who was elected and "
+        "who goes to the second round.",
         lang="en",
     )
 
@@ -887,6 +915,16 @@ def declarations(day: str) -> dict[int | None, Declared]:
     return found
 
 
+def _option(label: str, candidates: list[dict[str, Any]], options: dict[int, str], where: str) -> str:
+    words = _fold(label)
+    matches = [c for c in candidates if _fold(_person_name(c)) <= words] or [
+        c for c in candidates if all(get_close_matches(w, words, 1, 0.8) for w in _fold(_person_name(c)))
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"{where} names {label}, who is not one candidate on the ballot")
+    return options[matches[0]["id"]]
+
+
 def _official(
     p: Package,
     name: str,
@@ -898,13 +936,7 @@ def _official(
     found: Declared,
 ) -> None:
     def option(label: str) -> str:
-        words = _fold(label)
-        matches = [c for c in candidates if _fold(_person_name(c)) <= words] or [
-            c for c in candidates if all(get_close_matches(w, words, 1, 0.8) for w in _fold(_person_name(c)))
-        ]
-        if len(matches) != 1:
-            raise ValueError(f"decision {found.decision} names {label}, who is not one candidate on the ballot")
-        return options[matches[0]["id"]]
+        return _option(label, candidates, options, f"decision {found.decision}")
 
     result_set = _result_set(
         p,
@@ -961,6 +993,75 @@ def _official(
         )
 
 
+def _scanned(
+    p: Package,
+    name: str,
+    election: str,
+    contest: str,
+    unit: str,
+    candidates: list[dict[str, Any]],
+    options: dict[int, str],
+    protocol: dict[str, Any],
+) -> None:
+    v = protocol["values"]
+    votes = protocol["votes"]
+    where = f"the protocol of district {protocol['district']}"
+    if len(votes) != len(candidates) or not (
+        v["c"] <= v["a"] + v["b"]
+        and v["d"] == v["f"] + v["h"]
+        and v["e"] == v["c"] - v["d"]
+        and v["h"] == sum(votes)
+        and v["i"] == v["c"] + v["j"]
+    ):
+        raise ValueError(f"{where} breaks its own formulas")
+    result_set = _result_set(
+        p,
+        f"{name}-declared",
+        election,
+        contest,
+        "official",
+        PROTOCOLS_SOURCE,
+        DISTRICT_SCAN_METHOD,
+        datetime(2026, 11, 16, tzinfo=UTC),
+    )
+    pages = _pages(p, protocol["url"], PROTOCOLS_SOURCE)
+    p.add(
+        "citation",
+        id=key("citation", result_set),
+        entity_id=result_set,
+        source_id=PROTOCOLS_SOURCE,
+        locator={"url": protocol["url"]},
+    )
+    boxes = protocol["boxes"]
+    for measure, fields in (
+        (REGISTERED, ("a", "b")),
+        (VOTERS, ("c",)),
+        (CAST, ("d",)),
+        (INVALID, ("f",)),
+        (VALID, ("h",)),
+    ):
+        value = sum(v[field] for field in fields)
+        _put(p, result_set, unit, None, measure, value, DIGITIZED)
+        _locate(p, result_set, unit, None, measure, pages, _union(*(boxes[field] for field in fields)))
+        p.add("declared", result_set_id=result_set, option_id=None, measure=measure, value=value)
+    ordered = sorted(candidates, key=lambda c: c["ballotOrder"])
+    for candidate, value, box in zip(ordered, votes, protocol["vote_boxes"], strict=True):
+        option = options[candidate["id"]]
+        _put(p, result_set, unit, option, VOTES, value, DIGITIZED)
+        _locate(p, result_set, unit, option, VOTES, pages, box)
+        p.add("declared", result_set_id=result_set, option_id=option, measure=VOTES, value=value)
+    advanced = {_option(label, candidates, options, where) for label in protocol["advanced"]}
+    if len(advanced) != 2:
+        raise ValueError(f"{where} does not send two candidates to the second round")
+    for option in options.values():
+        p.add(
+            "outcome",
+            result_set_id=result_set,
+            option_id=option,
+            kind="advanced" if option in advanced else "eliminated",
+        )
+
+
 # The 2023 scanned protocols.
 
 
@@ -970,10 +1071,10 @@ def _sizes(path: Path) -> dict[int, tuple[float, float]]:
     return {int(m[1]): (float(m[2]), float(m[3])) for m in found if m}
 
 
-def _pages(p: Package, url: str) -> dict[int, str]:
+def _pages(p: Package, url: str, source: str = MSK_SOURCE) -> dict[int, str]:
     """Cite one scanned protocol and register its pages; boxes are in pixels of the page rendered at 100 dpi."""
     stored = raw.cached(SOURCE, url)
-    artifact = p.artifact(stored, MSK_SOURCE)
+    artifact = p.artifact(stored, source)
     pages: dict[int, str] = {}
     for number, (width, height) in sorted(_sizes(stored.path).items()):
         pages[number] = p.id("page", stored.sha256, number)
