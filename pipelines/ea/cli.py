@@ -41,7 +41,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="ea")
     commands = parser.add_subparsers(dest="command", required=True)
     for step in ("fetch", "parse", "emit"):
-        commands.add_parser(step).add_argument("source", help="registry name, such as ca.elections")
+        stepping = commands.add_parser(step)
+        stepping.add_argument("source", help="registry name, such as ca.elections")
+        if step == "fetch":
+            stepping.add_argument(
+                "--refetch", action="store_true", help="download every file again instead of reusing the raw cache"
+            )
     applying = commands.add_parser("apply")
     applying.add_argument("changeset", type=Path, help="changeset artifact directory")
     applying.add_argument(
@@ -489,6 +494,7 @@ def main() -> None:
             with connect() as conn:
                 revert(conn, args.changeset_id, args.reason, args.reviewer)
         case step:
+            raw.REFETCH = step == "fetch" and args.refetch
             module = importlib.import_module(f"ea.sources.{args.source}")
             for loaded in [loaded for name, loaded in sys.modules.items() if name.startswith("ea.sources.")]:
                 if isinstance(source := getattr(loaded, "SOURCE", None), str):

@@ -23,6 +23,7 @@ from ea.store import DATA
 USER_AGENT = "electionsarchive/0.1 (+https://electionsarchive.com)"
 HOST, _, ROOT = os.environ.get("EA_REMOTE", "").partition(":")
 PROXY = os.environ.get("EA_FETCH_PROXY") or None
+REFETCH = False
 SSH = [
     "ssh",
     "-o",
@@ -249,7 +250,7 @@ def fetch(
     certificate chain."""
     index = _read(source)
     key = _key(url, body)
-    if key in index:
+    if key in index and not REFETCH:
         return _artifact(source, key, index[key])
     folder = DATA / "raw" / source
     folder.mkdir(parents=True, exist_ok=True)
@@ -312,8 +313,9 @@ def fetch_many(
 ) -> dict[str, Artifact]:
     """Fetch many GET URLs into the cache concurrently, writing the index once per batch instead of once per file,
     so a source of tens of thousands of small API responses does not rewrite its index for each one. Cached URLs are
-    reused, and a URL that still fails after its attempts is left out of the result. `keep_cookies=False` refuses
-    every cookie, for a server that locks its session and so answers one request per session at a time."""
+    reused, or fetched again under `ea fetch --refetch` and kept only when that fails, and a URL that still fails after
+    its attempts is left out of the result. `keep_cookies=False` refuses every cookie, for a server that locks its
+    session and so answers one request per session at a time."""
     from concurrent.futures import ThreadPoolExecutor
     from http.cookiejar import CookieJar, DefaultCookiePolicy
     from time import sleep
@@ -322,7 +324,7 @@ def fetch_many(
     folder.mkdir(parents=True, exist_ok=True)
     index = _read(source)
     out = {url: _artifact(source, url, index[url]) for url in urls if url in index}
-    pending = [url for url in dict.fromkeys(urls) if url not in index]
+    pending = [url for url in dict.fromkeys(urls) if REFETCH or url not in index]
     jar = None if keep_cookies else CookieJar(DefaultCookiePolicy(allowed_domains=[]))
     client = httpx.Client(
         headers={"User-Agent": USER_AGENT},
