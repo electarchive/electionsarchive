@@ -14,7 +14,7 @@ from ea.sources.us.wikidata_links import NICKNAMES
 from ea.store import Connection, connect
 
 SOURCE = "crosswalk"
-VERSION = "4"
+VERSION = "5"
 NEAR = 12 * 366
 RIVAL = 60
 MOST = 200_000
