@@ -45,6 +45,10 @@ async function build(
         select fetched_at from live.fetch where feed_id = b.feed_id order by id desc limit 1
       ) x on true
       where b.feed_id = ${board.feed} and b.key = ${chamber.key}
+        and b.as_of <= coalesce((
+          select h.since from live.hold h
+          where h.kind = 'projecting' and h.scope = 'election' and h.target = ${board.path}
+        ), 'infinity')
       order by b.as_of desc limit 1
     `),
     db.execute<{ shown: boolean }>(sql`

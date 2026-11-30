@@ -73,11 +73,12 @@ def sync() -> str:
     with connect() as conn:
         for feed in feeds:
             conn.execute(
-                """insert into live.feed (id, adapter, params, publisher, url, poller, interval_s, enabled, note)
-                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """insert into live.feed (id, adapter, params, publisher, url, poller, interval_s, enabled, note, election)
+                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    on conflict (id) do update set adapter = excluded.adapter, params = excluded.params,
                      publisher = excluded.publisher, url = excluded.url, poller = excluded.poller,
-                     interval_s = excluded.interval_s, enabled = excluded.enabled, note = excluded.note""",
+                     interval_s = excluded.interval_s, enabled = excluded.enabled, note = excluded.note,
+                     election = excluded.election""",
                 [
                     feed["id"],
                     feed["adapter"],
@@ -88,6 +89,7 @@ def sync() -> str:
                     feed.get("interval", 30),
                     feed.get("enabled", True),
                     feed.get("note"),
+                    feed["election"],
                 ],
             )
         stale = conn.execute(
@@ -419,7 +421,12 @@ def run(poller: str, once: bool = False) -> None:
         while True:
             with connect() as conn:
                 feeds = conn.execute(
-                    "select id, adapter, params, interval_s from live.feed where enabled and poller = %s order by id",
+                    """select f.id, f.adapter, f.params, f.interval_s from live.feed f
+                       where f.enabled and f.poller = %s and not exists (
+                         select from live.hold h where h.kind = 'polling'
+                           and (h.scope = 'all' or h.scope = 'feed' and h.target = f.id
+                             or h.scope = 'election' and h.target = f.election))
+                       order by f.id""",
                     [poller],
                 ).fetchall()
             now = time.monotonic()
@@ -467,7 +474,10 @@ def attempt(feed: str, adapter: str, params: dict[str, str], client: httpx.Clien
 def status() -> str:
     with connect() as conn:
         found = conn.execute(
-            """select f.id, f.poller, f.enabled,
+            """select f.id, f.poller, f.enabled and not exists (
+                   select from live.hold h where h.kind = 'polling'
+                     and (h.scope = 'all' or h.scope = 'feed' and h.target = f.id
+                       or h.scope = 'election' and h.target = f.election)),
                  (select max(fetched_at) from live.fetch x where x.feed_id = f.id),
                  (select status from live.fetch x where x.feed_id = f.id order by id desc limit 1),
                  (select max(as_of) from live.frame r where r.feed_id = f.id and r.status = 'active'),
@@ -475,11 +485,11 @@ def status() -> str:
                  (select count(*) from live.issue i where i.feed_id = f.id and not i.resolved)
                from live.feed f order by f.id"""
         ).fetchall()
-    lines = ["feed  poller  on  last fetch  last status  newest frame  frames  open issues"]
-    for feed, poller, enabled, fetched, last, newest, frames, issues in found:
+    lines = ["feed  poller  polling  last fetch  last status  newest frame  frames  open issues"]
+    for feed, poller, polled, fetched, last, newest, frames, issues in found:
         lines.append(
-            f"{feed}  {poller}  {'yes' if enabled else 'no'}  {fetched:%H:%M:%S}  {last}  {newest}  {frames}  {issues}"
+            f"{feed}  {poller}  {'yes' if polled else 'no'}  {fetched:%H:%M:%S}  {last}  {newest}  {frames}  {issues}"
             if fetched
-            else f"{feed}  {poller}  {'yes' if enabled else 'no'}  never  -  -  0  {issues}"
+            else f"{feed}  {poller}  {'yes' if polled else 'no'}  never  -  -  0  {issues}"
         )
     return "\n".join(lines)

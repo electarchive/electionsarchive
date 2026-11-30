@@ -1,5 +1,6 @@
 [[feed]]
 id = "us.enr_2026.ar"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { revision = "2026-11-10-2", state = "AR" }
 poller = "muktedir"
@@ -8,6 +9,7 @@ url = "https://arkansas.tally-enr.com/"
 
 [[feed]]
 id = "us.enr_2026.az"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 interval = 90
@@ -17,6 +19,7 @@ url = "https://app.enhancedvoting.com/results/public/Arizona/110326GeneralElecti
 
 [[feed]]
 id = "us.enr_2026.ca"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 120
 params = { state = "CA" }
@@ -25,6 +28,7 @@ url = "https://electionresults.sos.ca.gov/"
 
 [[feed]]
 id = "us.enr_2026.co"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "CO" }
@@ -34,6 +38,7 @@ url = "https://results.enr.clarityelections.com/CO/"
 
 [[feed]]
 id = "us.enr_2026.nv"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "NV" }
@@ -42,6 +47,7 @@ url = "https://elections.clarkcountynv.gov/ElectionResultsTV/ENR.aspx"
 
 [[feed]]
 id = "us.enr_2026.ct"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "CT" }
 publisher = "Connecticut Secretary of the State"
@@ -49,6 +55,7 @@ url = "https://ctemspublic.pcctg.net/"
 
 [[feed]]
 id = "us.enr_2026.mo"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "MO" }
 poller = "muktedir"
@@ -57,6 +64,7 @@ url = "https://extcontent.stlouisco.com/BOE/eResults/"
 
 [[feed]]
 id = "us.enr_2026.fl"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "FL" }
 poller = "muktedir"
@@ -65,6 +73,7 @@ url = "https://results.elections.myflorida.com"
 
 [[feed]]
 id = "us.enr_2026.ga"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 90
 params = { state = "GA" }
@@ -73,6 +82,7 @@ url = "https://results.sos.ga.gov"
 
 [[feed]]
 id = "us.enr_2026.ia"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "IA" }
@@ -82,6 +92,7 @@ url = "https://sos.iowa.gov/elections/results/"
 
 [[feed]]
 id = "us.enr_2026.id"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "ID" }
 poller = "muktedir"
@@ -90,6 +101,7 @@ url = "https://voteidaho.gov"
 
 [[feed]]
 id = "us.enr_2026.il"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "IL" }
@@ -99,6 +111,7 @@ url = "https://elections.il.gov/ElectionOperations/ElectionResults.aspx"
 
 [[feed]]
 id = "us.enr_2026.in"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "IN" }
 publisher = "Indiana Secretary of State"
@@ -106,6 +119,7 @@ url = "https://enr.indianavoters.in.gov"
 
 [[feed]]
 id = "us.enr_2026.ks"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "KS" }
@@ -115,6 +129,7 @@ url = "https://sos.ks.gov/elections/election-results.html"
 
 [[feed]]
 id = "us.enr_2026.ky"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 interval = 120
@@ -125,6 +140,7 @@ note = "Hardin County only; the State Board of Elections live results service bl
 
 [[feed]]
 id = "us.enr_2026.la"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 interval = 60
@@ -134,6 +150,7 @@ url = "https://voterportal.sos.la.gov/graphical"
 
 [[feed]]
 id = "us.enr_2026.md"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "MD" }
 publisher = "Maryland State Board of Elections"
@@ -141,6 +158,7 @@ url = "https://elections.maryland.gov/elections/2026/general_results/"
 
 [[feed]]
 id = "us.enr_2026.mn"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "MN" }
@@ -149,6 +167,7 @@ url = "https://electionresultsfiles.sos.mn.gov/20260811/"
 
 [[feed]]
 id = "us.enr_2026.nc"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "NC" }
@@ -157,6 +176,7 @@ url = "https://www.ncsbe.gov/results-data"
 
 [[feed]]
 id = "us.ballots.az"
+election = "us/2026-11-03-general"
 adapter = "us.ballots"
 enabled = false
 params = { state = "AZ", remaining = true }
@@ -167,6 +187,7 @@ note = "2022 general ballot-processing reports, loaded once from Wayback capture
 
 [[feed]]
 id = "us.ballots.nc"
+election = "us/2026-11-03-general"
 adapter = "us.ballots"
 enabled = false
 params = { state = "NC" }
@@ -177,6 +198,7 @@ note = "Per-voter absentee files, loaded once per election by ea parse and emit 
 
 [[feed]]
 id = "us.enr_2026.ok"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "OK" }
@@ -186,6 +208,7 @@ url = "https://results.okelections.gov/OKER/"
 
 [[feed]]
 id = "us.enr_2026.pa"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "PA" }
@@ -195,6 +218,7 @@ url = "https://www.electionreturns.pa.gov/"
 
 [[feed]]
 id = "us.enr_2026.ri"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 90
 params = { state = "RI" }
@@ -203,6 +227,7 @@ url = "https://elections.ri.gov/elections/previous-election-results"
 
 [[feed]]
 id = "us.enr_2026.sc"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 interval = 180
@@ -213,6 +238,7 @@ url = "https://scvotes.gov/"
 
 [[feed]]
 id = "us.enr_2026.tn"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 120
 params = { state = "TN" }
@@ -222,6 +248,7 @@ note = "Shelby and Hamilton counties only; the statewide results site blocks scr
 
 [[feed]]
 id = "us.enr_2026.tx"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "TX" }
@@ -231,6 +258,7 @@ url = "https://goelect.txelections.civixapps.com/ivis-enr-ui/races"
 
 [[feed]]
 id = "us.enr_2026.ut"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "UT" }
 publisher = "Utah Lieutenant Governor's Office"
@@ -238,6 +266,7 @@ url = "https://electionresults.utah.gov"
 
 [[feed]]
 id = "us.enr_2026.va"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 60
 params = { state = "VA" }
@@ -246,6 +275,7 @@ url = "https://historical.elections.virginia.gov"
 
 [[feed]]
 id = "us.enr_2026.wa"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "WA" }
 publisher = "Washington Secretary of State"
@@ -253,6 +283,7 @@ url = "https://results.votewa.gov"
 
 [[feed]]
 id = "us.enr_2026.wv"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "WV" }
@@ -262,6 +293,7 @@ url = "https://sos.wv.gov/elections/election-data/historical-election-results-an
 
 [[feed]]
 id = "us.enr_2026.wi"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "WI" }
 poller = "muktedir"
@@ -270,6 +302,7 @@ url = "https://elections.countyofdane.com/"
 
 [[feed]]
 id = "us.enr_2026.ny"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "NY" }
 poller = "muktedir"
@@ -278,6 +311,7 @@ url = "https://app.nassaucountyny.gov/BOE/results/election2.html"
 
 [[feed]]
 id = "us.enr_2026.al"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "AL" }
@@ -287,6 +321,7 @@ url = "https://www2.alabamavotes.gov/electionnight/statewideresultsbycontest.asp
 
 [[feed]]
 id = "us.enr_2026.mi"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "MI" }
@@ -297,6 +332,7 @@ note = "county election sites only; the statewide results sit behind a Cloudflar
 
 [[feed]]
 id = "us.enr_2026.ne"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "NE" }
@@ -306,6 +342,7 @@ url = "https://electionresults.nebraska.gov/"
 
 [[feed]]
 id = "us.enr_2026.mt"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "MT" }
 poller = "muktedir"
@@ -314,6 +351,7 @@ url = "https://electionresults.mt.gov/"
 
 [[feed]]
 id = "us.enr_2026.oh"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "OH" }
@@ -323,6 +361,7 @@ url = "https://liveresults.ohiosos.gov/"
 
 [[feed]]
 id = "us.enr_2026.or"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "OR" }
 publisher = "Oregon Secretary of State"
@@ -330,6 +369,7 @@ url = "https://results.oregonvotes.gov/"
 
 [[feed]]
 id = "us.enr_2026.nj"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 interval = 180
 params = { state = "NJ" }
@@ -340,6 +380,7 @@ note = "the four counties that post a results file; the other seventeen post PDF
 
 [[feed]]
 id = "us.enr_2026.nm"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "NM" }
 poller = "muktedir"
@@ -348,6 +389,7 @@ url = "https://electionresults.sos.nm.gov/"
 
 [[feed]]
 id = "us.enr_2026.sd"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "SD" }
@@ -356,6 +398,7 @@ url = "https://electionresults.sd.gov/"
 
 [[feed]]
 id = "us.enr_2026.nd"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "ND" }
@@ -364,6 +407,7 @@ url = "https://results.sos.nd.gov/"
 
 [[feed]]
 id = "us.enr_2026.de"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "DE" }
@@ -372,6 +416,7 @@ url = "https://elections.delaware.gov/results/enr/GE2026.html"
 
 [[feed]]
 id = "us.enr_2026.vt"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "VT" }
@@ -380,6 +425,7 @@ url = "https://electionresults.vermont.gov/"
 
 [[feed]]
 id = "us.enr_2026.ak"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 params = { state = "AK" }
 poller = "muktedir"
@@ -388,6 +434,7 @@ url = "https://www.elections.alaska.gov/enr/26GENR/"
 
 [[feed]]
 id = "us.enr_2026.hi"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 params = { state = "HI" }
@@ -396,6 +443,7 @@ url = "https://elections.hawaii.gov/election-results/"
 
 [[feed]]
 id = "us.enr_2026.wy"
+election = "us/2026-11-03-general"
 adapter = "us.enr_2026"
 enabled = false
 interval = 120
@@ -407,6 +455,7 @@ note = "statewide and legislative summary PDFs by county, read with pdftotext, s
 
 [[feed]]
 id = "us.nyc_enr"
+election = "us/2026-11-03-general"
 adapter = "us.nyc_enr"
 enabled = false
 publisher = "Board of Elections in the City of New York"
@@ -415,6 +464,7 @@ note = "city contests and districts inside the city; statewide races and distric
 
 [[feed]]
 id = "us.civicapi.ak"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -425,6 +475,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.al"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -435,6 +486,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ar"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -445,6 +497,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.az"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -455,6 +508,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ca"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -465,6 +519,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.co"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -475,6 +530,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ct"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -485,6 +541,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.dc"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -495,6 +552,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.de"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -505,6 +563,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.fl"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -515,6 +574,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ga"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -525,6 +585,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.hi"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -535,6 +596,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ia"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -545,6 +607,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.id"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -555,6 +618,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.il"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -565,6 +629,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.in"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -575,6 +640,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ks"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -585,6 +651,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ky"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -595,6 +662,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.la"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -605,6 +673,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ma"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -615,6 +684,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.md"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -625,6 +695,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.me"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -635,6 +706,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.npr.ak"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Alaska's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -644,6 +716,7 @@ url = "https://apps.npr.org/2026-election-results/alaska.html"
 
 [[feed]]
 id = "us.npr.al"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -654,6 +727,7 @@ url = "https://apps.npr.org/2026-election-results/alabama.html"
 
 [[feed]]
 id = "us.npr.ar"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -664,6 +738,7 @@ url = "https://apps.npr.org/2026-election-results/arkansas.html"
 
 [[feed]]
 id = "us.npr.az"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -674,6 +749,7 @@ url = "https://apps.npr.org/2026-election-results/arizona.html"
 
 [[feed]]
 id = "us.npr.ca"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for California's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -683,6 +759,7 @@ url = "https://apps.npr.org/2026-election-results/california.html"
 
 [[feed]]
 id = "us.npr.co"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -693,6 +770,7 @@ url = "https://apps.npr.org/2026-election-results/colorado.html"
 
 [[feed]]
 id = "us.npr.ct"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Connecticut's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -702,6 +780,7 @@ url = "https://apps.npr.org/2026-election-results/connecticut.html"
 
 [[feed]]
 id = "us.npr.dc"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -712,6 +791,7 @@ url = "https://apps.npr.org/2026-election-results/district-of-columbia.html"
 
 [[feed]]
 id = "us.npr.de"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -722,6 +802,7 @@ url = "https://apps.npr.org/2026-election-results/delaware.html"
 
 [[feed]]
 id = "us.npr.fl"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -732,6 +813,7 @@ url = "https://apps.npr.org/2026-election-results/florida.html"
 
 [[feed]]
 id = "us.npr.ga"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -742,6 +824,7 @@ url = "https://apps.npr.org/2026-election-results/georgia.html"
 
 [[feed]]
 id = "us.npr.hi"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -752,6 +835,7 @@ url = "https://apps.npr.org/2026-election-results/hawaii.html"
 
 [[feed]]
 id = "us.npr.ia"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Iowa's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -761,6 +845,7 @@ url = "https://apps.npr.org/2026-election-results/iowa.html"
 
 [[feed]]
 id = "us.npr.id"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -771,6 +856,7 @@ url = "https://apps.npr.org/2026-election-results/idaho.html"
 
 [[feed]]
 id = "us.npr.il"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Illinois's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -780,6 +866,7 @@ url = "https://apps.npr.org/2026-election-results/illinois.html"
 
 [[feed]]
 id = "us.npr.in"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -790,6 +877,7 @@ url = "https://apps.npr.org/2026-election-results/indiana.html"
 
 [[feed]]
 id = "us.npr.ks"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Kansas's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -799,6 +887,7 @@ url = "https://apps.npr.org/2026-election-results/kansas.html"
 
 [[feed]]
 id = "us.npr.ky"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -809,6 +898,7 @@ url = "https://apps.npr.org/2026-election-results/kentucky.html"
 
 [[feed]]
 id = "us.npr.la"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -819,6 +909,7 @@ url = "https://apps.npr.org/2026-election-results/louisiana.html"
 
 [[feed]]
 id = "us.npr.ma"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Massachusetts's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -828,6 +919,7 @@ url = "https://apps.npr.org/2026-election-results/massachusetts.html"
 
 [[feed]]
 id = "us.npr.md"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Maryland's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -837,6 +929,7 @@ url = "https://apps.npr.org/2026-election-results/maryland.html"
 
 [[feed]]
 id = "us.npr.me"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -847,6 +940,7 @@ url = "https://apps.npr.org/2026-election-results/maine.html"
 
 [[feed]]
 id = "us.npr.mi"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Michigan's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -856,6 +950,7 @@ url = "https://apps.npr.org/2026-election-results/michigan.html"
 
 [[feed]]
 id = "us.npr.mn"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -866,6 +961,7 @@ url = "https://apps.npr.org/2026-election-results/minnesota.html"
 
 [[feed]]
 id = "us.npr.mo"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Missouri's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -875,6 +971,7 @@ url = "https://apps.npr.org/2026-election-results/missouri.html"
 
 [[feed]]
 id = "us.npr.ms"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Mississippi's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -884,6 +981,7 @@ url = "https://apps.npr.org/2026-election-results/mississippi.html"
 
 [[feed]]
 id = "us.npr.mt"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -894,6 +992,7 @@ url = "https://apps.npr.org/2026-election-results/montana.html"
 
 [[feed]]
 id = "us.npr.nc"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for North Carolina's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -903,6 +1002,7 @@ url = "https://apps.npr.org/2026-election-results/north-carolina.html"
 
 [[feed]]
 id = "us.npr.nd"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -913,6 +1013,7 @@ url = "https://apps.npr.org/2026-election-results/north-dakota.html"
 
 [[feed]]
 id = "us.npr.ne"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Nebraska's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -922,6 +1023,7 @@ url = "https://apps.npr.org/2026-election-results/nebraska.html"
 
 [[feed]]
 id = "us.npr.nh"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -932,6 +1034,7 @@ url = "https://apps.npr.org/2026-election-results/new-hampshire.html"
 
 [[feed]]
 id = "us.npr.nj"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for New Jersey's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -941,6 +1044,7 @@ url = "https://apps.npr.org/2026-election-results/new-jersey.html"
 
 [[feed]]
 id = "us.npr.nm"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -951,6 +1055,7 @@ url = "https://apps.npr.org/2026-election-results/new-mexico.html"
 
 [[feed]]
 id = "us.npr.nv"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -961,6 +1066,7 @@ url = "https://apps.npr.org/2026-election-results/nevada.html"
 
 [[feed]]
 id = "us.npr.ny"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for New York's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -970,6 +1076,7 @@ url = "https://apps.npr.org/2026-election-results/new-york.html"
 
 [[feed]]
 id = "us.npr.oh"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Ohio's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -979,6 +1086,7 @@ url = "https://apps.npr.org/2026-election-results/ohio.html"
 
 [[feed]]
 id = "us.npr.ok"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -989,6 +1097,7 @@ url = "https://apps.npr.org/2026-election-results/oklahoma.html"
 
 [[feed]]
 id = "us.npr.or"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -999,6 +1108,7 @@ url = "https://apps.npr.org/2026-election-results/oregon.html"
 
 [[feed]]
 id = "us.npr.pa"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Pennsylvania's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -1008,6 +1118,7 @@ url = "https://apps.npr.org/2026-election-results/pennsylvania.html"
 
 [[feed]]
 id = "us.npr.ri"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1018,6 +1129,7 @@ url = "https://apps.npr.org/2026-election-results/rhode-island.html"
 
 [[feed]]
 id = "us.npr.sc"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1028,6 +1140,7 @@ url = "https://apps.npr.org/2026-election-results/south-carolina.html"
 
 [[feed]]
 id = "us.npr.sd"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for South Dakota's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -1037,6 +1150,7 @@ url = "https://apps.npr.org/2026-election-results/south-dakota.html"
 
 [[feed]]
 id = "us.npr.tn"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Tennessee's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -1046,6 +1160,7 @@ url = "https://apps.npr.org/2026-election-results/tennessee.html"
 
 [[feed]]
 id = "us.npr.tx"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1056,6 +1171,7 @@ url = "https://apps.npr.org/2026-election-results/texas.html"
 
 [[feed]]
 id = "us.npr.ut"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Utah's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -1065,6 +1181,7 @@ url = "https://apps.npr.org/2026-election-results/utah.html"
 
 [[feed]]
 id = "us.npr.va"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1075,6 +1192,7 @@ url = "https://apps.npr.org/2026-election-results/virginia.html"
 
 [[feed]]
 id = "us.npr.vt"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1085,6 +1203,7 @@ url = "https://apps.npr.org/2026-election-results/vermont.html"
 
 [[feed]]
 id = "us.npr.wa"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 interval = 60
 note = "Unofficial Associated Press tabulation republished by NPR for Washington's statewide offices, U.S. House seats, and statewide measures; U.S. Senate and governor by county; pages show it only where no official feed has a current count"
@@ -1094,6 +1213,7 @@ url = "https://apps.npr.org/2026-election-results/washington.html"
 
 [[feed]]
 id = "us.npr.wi"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1104,6 +1224,7 @@ url = "https://apps.npr.org/2026-election-results/wisconsin.html"
 
 [[feed]]
 id = "us.npr.wv"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1114,6 +1235,7 @@ url = "https://apps.npr.org/2026-election-results/west-virginia.html"
 
 [[feed]]
 id = "us.npr.wy"
+election = "us/2026-11-03-general"
 adapter = "us.npr"
 enabled = false
 interval = 60
@@ -1124,6 +1246,7 @@ url = "https://apps.npr.org/2026-election-results/wyoming.html"
 
 [[feed]]
 id = "us.civicapi.mi"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1134,6 +1257,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.mn"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1144,6 +1268,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.mo"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1154,6 +1279,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ms"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1164,6 +1290,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.mt"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1174,6 +1301,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nc"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1184,6 +1312,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nd"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1194,6 +1323,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ne"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1204,6 +1334,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nh"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1214,6 +1345,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nj"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1224,6 +1356,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nm"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1234,6 +1367,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.nv"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1244,6 +1378,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ny"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1254,6 +1389,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.oh"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1264,6 +1400,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ok"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1274,6 +1411,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.or"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1284,6 +1422,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.pa"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1294,6 +1433,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ri"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1304,6 +1444,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.sc"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1314,6 +1455,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.sd"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1324,6 +1466,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.tn"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1334,6 +1477,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.tx"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1344,6 +1488,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.ut"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1354,6 +1499,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.va"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1364,6 +1510,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.vt"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1374,6 +1521,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.wa"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1384,6 +1532,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.wi"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1394,6 +1543,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.wv"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1404,6 +1554,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.civicapi.wy"
+election = "us/2026-11-03-general"
 adapter = "us.civicapi"
 interval = 60
 note = "Unofficial fallback from civicAPI; an official feed for the same race takes precedence while it is healthy"
@@ -1414,6 +1565,7 @@ url = "https://civicapi.org/"
 
 [[feed]]
 id = "us.dc_boe_live"
+election = "us/2026-11-03-general"
 adapter = "us.dc_boe_live"
 interval = 120
 poller = "muktedir"
@@ -1422,6 +1574,7 @@ url = "https://electionresults.dcboe.org/election_results/2026-General-Election"
 
 [[feed]]
 id = "us.guam_live"
+election = "us/2026-11-03-general"
 adapter = "us.guam_live"
 interval = 300
 poller = "muktedir"
@@ -1430,6 +1583,7 @@ url = "https://gec.guam.gov/2026-general-election-info/"
 
 [[feed]]
 id = "us.mp_cec_live"
+election = "us/2026-11-03-general"
 adapter = "us.mp_cec_live"
 interval = 120
 poller = "muktedir"
@@ -1438,6 +1592,7 @@ url = "https://www.votecnmi.gov.mp/general-election-2026.php"
 
 [[feed]]
 id = "us.vi_live"
+election = "us/2026-11-03-general"
 adapter = "us.vi_live"
 interval = 120
 poller = "muktedir"
@@ -1446,6 +1601,7 @@ url = "https://vivote.gov/?elections=2026-general-election"
 
 [[feed]]
 id = "us.nv_independent"
+election = "us/2026-11-03-general"
 adapter = "us.nv_independent"
 interval = 300
 note = "The Nevada Independent republishes the Secretary of State's statewide totals, including None of These Candidates, which the state's own site blocks automated clients from reading"
@@ -1456,6 +1612,7 @@ url = "https://thenevadaindependent.com/elections/2026/general/results/statewide
 
 [[feed]]
 id = "us.lavote"
+election = "us/2026-11-03-general"
 adapter = "us.lavote"
 interval = 120
 note = "The Secretary of State's site has no city, school, or district races, so Los Angeles County's come from the county's own results"
@@ -1464,6 +1621,7 @@ url = "https://results.lavote.gov/"
 
 [[feed]]
 id = "us.livevoter.orange"
+election = "us/2026-11-03-general"
 adapter = "us.livevoter"
 interval = 180
 note = "The county's results page links the current election's address, which changes between elections"
@@ -1473,6 +1631,7 @@ url = "https://ocvote.gov/results/current-election-results"
 
 [[feed]]
 id = "us.livevoter.san_diego"
+election = "us/2026-11-03-general"
 adapter = "us.livevoter"
 interval = 180
 params = { county = "San Diego", url = "https://www.livevoterturnout.com/ENR/sandiegocaenr/25/en/Index_25.html" }
@@ -1481,6 +1640,7 @@ url = "https://www.livevoterturnout.com/ENR/sandiegocaenr/25/en/Index_25.html"
 
 [[feed]]
 id = "us.livevoter.san_bernardino"
+election = "us/2026-11-03-general"
 adapter = "us.livevoter"
 interval = 180
 note = "The county's results page links the current election's address, which changes between elections"
@@ -1490,6 +1650,7 @@ url = "https://elections.sbcounty.gov/elections/2026/1103/results/"
 
 [[feed]]
 id = "us.alameda_live"
+election = "us/2026-11-03-general"
 adapter = "us.alameda_live"
 interval = 180
 note = "Ranked-choice races show first choices, which is all this page reports; the county's tally rounds are on its separate ranked-choice page"
@@ -1498,6 +1659,7 @@ url = "https://alamedacountyca.gov/rovresults/260/index.htm"
 
 [[feed]]
 id = "us.clarity_live.nueces"
+election = "us/2026-11-03-general"
 adapter = "us.clarity_live"
 interval = 180
 note = "The Texas Secretary of State's site has no city races, so Corpus Christi's and Nueces County's come from the county's own results"
@@ -1508,6 +1670,7 @@ url = "https://results.enr.clarityelections.com/TX/Nueces/127557/"
 
 [[feed]]
 id = "us.clarity_live.orange_fl"
+election = "us/2026-11-03-general"
 adapter = "us.clarity_live"
 interval = 180
 note = "Florida's state site has no county races, so Orange County's mayor and commissioners come from the county Supervisor of Elections' own results."
@@ -1518,6 +1681,7 @@ url = "https://results.enr.clarityelections.com/FL/Orange/127356/"
 
 [[feed]]
 id = "us.county_live.st_lucie"
+election = "us/2026-11-03-general"
 adapter = "us.county_live"
 enabled = false
 interval = 180
@@ -1528,6 +1692,7 @@ url = "https://enr.electionsfl.org/STL/4089/Summary/"
 
 [[feed]]
 id = "us.county_live.lee"
+election = "us/2026-11-03-general"
 adapter = "us.county_live"
 enabled = false
 interval = 180
@@ -1538,6 +1703,7 @@ url = "https://enr.electionsfl.org/LEE/4111/Summary/"
 
 [[feed]]
 id = "us.county_live.leon"
+election = "us/2026-11-03-general"
 adapter = "us.county_live"
 enabled = false
 interval = 180
@@ -1548,6 +1714,7 @@ url = "https://enr.electionsfl.org/LEO/4072/Summary/"
 
 [[feed]]
 id = "us.county_live.monterey"
+election = "us/2026-11-03-general"
 adapter = "us.county_live"
 enabled = false
 interval = 180
@@ -1558,6 +1725,7 @@ url = "https://www.countyofmonterey.gov/government/departments-a-h/elections/ele
 
 [[feed]]
 id = "us.county_live.montgomery_tn"
+election = "us/2026-11-03-general"
 adapter = "us.county_live"
 interval = 180
 note = "Tennessee's state site has no city races, so Clarksville's mayor and council come from the Montgomery County Election Commission's results page. The file has no precinct count for each race."
@@ -1568,6 +1736,7 @@ url = "https://election.montgomerytn.gov/"
 
 [[feed]]
 id = "us.webb_live"
+election = "us/2026-11-03-general"
 adapter = "us.webb_live"
 interval = 900
 note = "Laredo's only official count is Webb County's scanned PDF, which no script can read reliably, so the feed serves the checked transcription in us.webb_2026 and errors when the county posts a different file."
@@ -1577,6 +1746,7 @@ url = "https://www.webbcountytx.gov/DocumentCenter/View/12238"
 
 [[feed]]
 id = "us.as_live"
+election = "us/2026-11-03-general"
 adapter = "us.as_live"
 interval = 900
 note = "American Samoa's Election Office doesn't post results on its own site, so this feed reads the unofficial sheet it gave to KHJ News. The feed stops with an error if the file changes, so a person can check the new numbers first."
@@ -1586,6 +1756,7 @@ url = "https://dehayf5mhw1h7.cloudfront.net/wp-content/uploads/sites/594/2026/11
 
 [[feed]]
 id = "us.ballots.fl"
+election = "us/2026-11-03-general"
 adapter = "us.ballots"
 interval = 3600
 publisher = "Florida Division of Elections"
@@ -1593,6 +1764,7 @@ url = "https://countyfilesvbm-ev.floridados.gov/VoteByMailEarlyVotingReports/Pub
 
 [[feed]]
 id = "es.interior_live.2026-11-29"
+election = "es/2026-11-29-general"
 adapter = "es.interior_live"
 interval = 30
 params = { proxy = "http://127.0.0.1:41122", steady = true }
