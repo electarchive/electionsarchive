@@ -432,6 +432,10 @@ POSTPONED_NOTE = (
     "The poll in Higham Ferrers was postponed from 1 May to 12 June 2025 after the death of a candidate, and the "
     "notice of election was published again. North Northamptonshire Council declared the result on 13 June."
 )
+BY_ELECTIONS = {
+    (2022, "E05004176"): "local.epping-forest.waltham-abbey-north-east.by.2022-05-05",
+    (2022, "E05005379"): "local.west-lancashire.wrightington.by.2022-05-05",
+}
 DECLARED: dict[tuple[int, str], tuple[str, str, str, str | None, dict[str, int]]] = {
     (2023, "E05005531"): (
         "Oadby and Wigston Borough Council",
@@ -847,6 +851,7 @@ def emit() -> Path:
                     raise ValueError(f"{year} {ward_code}: {marked} elected for {seats} seats")
                 tacit = ward_row is None or int(lines["votes"].sum()) == 0
                 contest_key = f"{day}:local:{ward_code}"
+                by = BY_ELECTIONS.get((year, ward_code))
                 contest = cs.key("gb.contest", contest_key)
                 cs.add(
                     "contest",
@@ -859,8 +864,22 @@ def emit() -> Path:
                     round_number=1,
                     electoral_system_id=systems["fptp" if seats == 1 else "block"],
                     default_result_kind="tacit" if tacit else "counted",
+                    term="remainder" if by else None,
                 )
-                name(contest, f"{display} {'division' if is_county else 'ward'}, {council_names[code]}, {year}")
+                name(
+                    contest,
+                    f"{display} {'division' if is_county else 'ward'}{' by-election' if by else ''}, "
+                    f"{council_names[code]}, {year}",
+                )
+                if by:
+                    cs.add(
+                        "note",
+                        entity_id=contest,
+                        kind="context",
+                        body_md="The House of Commons Library workbook lists this by-election alongside the regular "
+                        f"elections. Democracy Club's ballot `{by}` records it as a by-election to fill a vacancy for "
+                        "the rest of the term.",
+                    )
                 ward_slug = slug(display)
                 cs.add("slug", path=f"{path}/{poll}-local/{ward_slug}-{ward_code.lower()}", entity_id=contest)
                 if (year, ward_code) in DECLARED:
