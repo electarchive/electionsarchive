@@ -950,6 +950,7 @@ def _official(
             lang="en",
         )
     if found.caveat is not None:
+        p.accept("accounting.ballots_sum", f"Decision {found.decision}: {found.caveat}")
         p.add(
             "note",
             id=key("note", result_set, "caveat"),
