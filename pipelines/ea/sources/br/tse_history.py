@@ -28,6 +28,7 @@ VERSION = "3"
 PARSED = DATA / "parsed" / SOURCE
 TSE = "https://cdn.tse.jus.br/estatistica/sead/odsele/"
 YEARS = (1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022, 2026)
+STATE_SEQUENCES = (2002, 2006)
 SAME = {"flavio-dino-de-castro-e-costa|1960-08-18": "flavio-dino-de-castro-e-costa|1968-04-30"}
 FILES = {
     (year, kind): f"{TSE}{folder}/{folder}_{year}.zip"
@@ -279,7 +280,7 @@ def describe(frame: pl.LazyFrame, year: int, roster: pl.DataFrame) -> pl.DataFra
             year=pl.lit(year),
             round="NR_TURNO",
             office=pl.col("CD_CARGO").replace_strict(OFFICES),
-            uf=pl.col("SG_UF"),
+            uf=pl.when(pl.col("CD_CARGO") == "1").then(pl.lit("BR")).otherwise(pl.col("SG_UF")),
             candidate="SQ_CANDIDATO",
             number="NR_CANDIDATO",
             name=pl.when(~pl.col("NM_SOCIAL_CANDIDATO").str.starts_with("#") & (pl.col("NM_SOCIAL_CANDIDATO") != ""))
@@ -303,12 +304,8 @@ def describe(frame: pl.LazyFrame, year: int, roster: pl.DataFrame) -> pl.DataFra
         )
         .unique(["contest", "candidate"])
         .collect()
-        .join(roster, left_on="candidate", right_on="SQ_CANDIDATO", how="left")
+        .join(roster, left_on=["uf", "candidate"], right_on=["SG_UF", "SQ_CANDIDATO"], how="left")
         .with_columns(
-            pl.when(pl.col("contest").str.split(":").list.get(2) == "1")
-            .then(pl.lit("BR"))
-            .otherwise(pl.col("uf"))
-            .alias("uf"),
             birth=pl.col("DT_NASCIMENTO").str.to_date("%d/%m/%Y", strict=False),
             gender=pl.when(pl.col("DS_GENERO") == "MASCULINO")
             .then(pl.lit("male"))
@@ -366,7 +363,10 @@ def municipal() -> None:
                 .collect()
             )
         roster = (
-            scan(year, "roster").select("SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO").unique("SQ_CANDIDATO").collect()
+            scan(year, "roster")
+            .select("SG_UF", "SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO")
+            .unique(["SG_UF", "SQ_CANDIDATO"])
+            .collect()
         )
         frames["candidates"].append(describe(candidates, year, roster))
 
@@ -954,7 +954,9 @@ def sections(year: int) -> None:
                 & pl.col("CD_CARGO").is_in(SECTION_OFFICES[year])
             ),
             year,
-            full.select("SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO").unique("SQ_CANDIDATO").collect(),
+            full.select("SG_UF", "SQ_CANDIDATO", "DT_NASCIMENTO", "DS_GENERO")
+            .unique(["SG_UF", "SQ_CANDIDATO"])
+            .collect(),
         )
         .join(missing, on=["contest", "candidate"], how="semi")
         .with_columns(outcome=pl.lit("disqualified"))
@@ -1714,7 +1716,11 @@ def emit() -> Path:
             seats: dict[str, int] = {}
             for row in standing.sort("number").iter_rows(named=True):
                 person_key = (
-                    f"{slug(row['name'])}|{row['birth']}" if row["birth"] is not None else f"{year}:{row['candidate']}"
+                    f"{slug(row['name'])}|{row['birth']}"
+                    if row["birth"] is not None
+                    else f"{year}:{uf}:{row['candidate']}"
+                    if int(year) in STATE_SEQUENCES
+                    else f"{year}:{row['candidate']}"
                 )
                 person_key = SAME.get(person_key, person_key)
                 if row["birth"] is not None:
