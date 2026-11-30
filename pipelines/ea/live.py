@@ -13,6 +13,7 @@ from uuid import UUID
 
 import httpx
 
+from ea import raw
 from ea.sources.es import interior_live
 from ea.sources.us import (
     alameda_rov_live,
@@ -164,13 +165,11 @@ def poll(feed: str, adapter: str, params: dict[str, str], client: httpx.Client) 
             record(conn, feed, fetched_at, None, sha, None, "unchanged", None)
             return "unchanged"
         folder = RAW / feed / f"{fetched_at:%Y%m%dT%H%M%SZ}"
-        folder.mkdir(parents=True, exist_ok=True)
-        paths: dict[str, Path] = {}
-        index = {}
-        for number, (url, (content, suffix)) in enumerate(sorted(pages.items())):
-            paths[url] = folder / f"{number:03d}{suffix}"
-            paths[url].write_bytes(content)
-            index[url] = paths[url].name
+        paths = {
+            url: folder / f"{number:03d}{suffix}" for number, (url, (_, suffix)) in enumerate(sorted(pages.items()))
+        }
+        raw.snapshot(folder, {paths[url].name: pages[url][0] for url in paths})
+        index = {url: path.name for url, path in paths.items()}
         partial = folder / ".index.json.part"
         partial.write_text(json.dumps(index, indent=1))
         partial.replace(folder / "index.json")

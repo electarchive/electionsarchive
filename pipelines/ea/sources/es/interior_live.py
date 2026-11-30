@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 
+from ea import raw
 from ea.store import Connection
 
 BASE = "https://resultados.29neleccionesgenerales.es/backend-difu"
@@ -120,13 +121,9 @@ def digest(pages: dict[str, tuple[bytes, str]]) -> str:
 
 
 def snapshot(folder: Path, pages: dict[str, tuple[bytes, str]]) -> dict[str, Path]:
-    folder.mkdir(parents=True, exist_ok=True)
-    paths: dict[str, Path] = {}
-    index = {}
-    for number, (url, (content, suffix)) in enumerate(sorted(pages.items())):
-        paths[url] = folder / f"{number:03d}{suffix}"
-        paths[url].write_bytes(content)
-        index[url] = paths[url].name
+    paths = {url: folder / f"{number:03d}{suffix}" for number, (url, (_, suffix)) in enumerate(sorted(pages.items()))}
+    raw.snapshot(folder, {paths[url].name: pages[url][0] for url in paths})
+    index = {url: path.name for url, path in paths.items()}
     partial = folder / ".index.json.part"
     partial.write_text(json.dumps(index, indent=1))
     partial.replace(folder / "index.json")

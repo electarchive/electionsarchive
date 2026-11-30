@@ -358,9 +358,7 @@ def poll(conn: Connection, feed: str, pages: dict[str, tuple[bytes, str]], fetch
             [feed, fetched_at, sha],
         )
         return "unchanged" + (f", {archived} archived rows from {fetches} reports" if fetches else "")
-    folder.mkdir(parents=True, exist_ok=True)
-    for index, url in enumerate(sorted(pages)):
-        (folder / f"{index:03d}{pages[url][1]}").write_bytes(pages[url][0])
+    raw.snapshot(folder, {f"{index:03d}{pages[url][1]}": pages[url][0] for index, url in enumerate(sorted(pages))})
     fetch = conn.execute(
         """insert into live.fetch (feed_id, fetched_at, as_of, sha256, path, status)
            values (%s, %s, %s, %s, %s, 'frame') returning id""",

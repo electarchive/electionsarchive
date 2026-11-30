@@ -461,3 +461,21 @@ def pull(source: str | None = None) -> str:
             check=True,
         )
     return f"pulled {sum(len(index) for index in indexes.values())} entries in {len(indexes)} sources from {HOST}"
+
+
+def snapshot(folder: Path, files: dict[str, bytes]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    earlier = max((path for path in folder.parent.iterdir() if path.is_dir() and path.name < folder.name), default=None)
+    for name, content in files.items():
+        target = folder / name
+        prior = None if earlier is None else earlier / name
+        if (
+            prior is not None
+            and prior.is_file()
+            and prior.stat().st_size == len(content)
+            and prior.read_bytes() == content
+        ):
+            target.unlink(missing_ok=True)
+            os.link(prior, target)
+        else:
+            target.write_bytes(content)
