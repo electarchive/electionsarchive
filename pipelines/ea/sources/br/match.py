@@ -823,6 +823,9 @@ def emit() -> Path:
                     publisher="Câmara dos Deputados",
                     title=CAMARA_TITLE,
                     url=f"{CAMARA}swagger/api.html",
+                    license="Open data of the Câmara dos Deputados, published free of licenses under its open-data principles",
+                    license_url=f"{CAMARA}howtouse/sobre-dados-abertos.html",
+                    attribution="Câmara dos Deputados",
                 )
             for url, _ in _requests():
                 if not url.startswith(CAMARA) or groups:
