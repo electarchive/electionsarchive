@@ -10,12 +10,15 @@ from ea import raw
 from ea.changeset import Changeset
 from ea.sources.br import municipais, tse_history, tse_results
 from ea.sources.br.identity import CANDIDACY, TITLES, identities, unambiguous
-from ea.store import DATA, connect
+from ea.store import DATA, Connection, connect
 
 SOURCE = "br.tse_people"
-VERSION = "4"
+VERSION = "5"
 PARSED = DATA / "parsed" / SOURCE
 RESULTS = PARSED / "results.parquet"
+MISREAD_ROWS = PARSED / "misread.parquet"
+KEYED = PARSED / "keyed.parquet"
+KEYS = ("br.tse_history.person", "br.municipais.person")
 ROSTERS = [(year, tse_results.munzona("consulta_cand", year)) for year in tse_results.YEARS]
 MOST = 200_000
 DIGITS = r"^0*[1-9][0-9]*$"
@@ -39,6 +42,7 @@ def parse() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     frames = []
     results = []
+    rosters = []
     for year, url in ROSTERS:
         with zipfile.ZipFile(raw.cached(tse_results.SOURCE, url).path) as archive:
             member = next(name for name in archive.namelist() if name.endswith("_BRASIL.csv"))
@@ -73,6 +77,22 @@ def parse() -> None:
             .unique()
             .collect()
         )
+        if year in MISREAD:
+            rosters.append(
+                frame.filter(pl.col("SQ_CANDIDATO").is_not_null())
+                .select(
+                    year=pl.lit(year, pl.Int32),
+                    place=place,
+                    candidate=pl.col("SQ_CANDIDATO"),
+                    name=pl.col("NM_CANDIDATO").str.strip_chars(),
+                    birth=pl.col("DT_NASCIMENTO").str.to_date("%d/%m/%Y", strict=False),
+                    gender=pl.col("DS_GENERO").replace_strict(
+                        {"MASCULINO": "male", "FEMININO": "female"}, default=None, return_dtype=pl.String
+                    ),
+                )
+                .unique()
+                .collect()
+            )
         if "NR_TITULO_ELEITORAL_CANDIDATO" not in present:
             continue
         cpf = pl.col("NR_CPF_CANDIDATO") if "NR_CPF_CANDIDATO" in present else pl.lit(None, pl.String)
@@ -106,6 +126,11 @@ def parse() -> None:
             lambda row: tse_results.key("candidacy", row["contest"], row["number"]), return_dtype=pl.String
         ),
     ).write_parquet(RESULTS)
+    pl.concat(rosters).unique(CANDIDACY, keep="none").filter(pl.col("birth").is_not_null()).with_columns(
+        key=pl.struct("name", "birth").map_elements(
+            lambda row: tse_history.name_key(row["name"], row["birth"]), return_dtype=pl.String
+        )
+    ).drop("name").write_parquet(MISREAD_ROWS)
 
 
 def plan(titles: pl.DataFrame, held: pl.DataFrame) -> pl.DataFrame:
@@ -190,6 +215,92 @@ def untitled(titles: pl.DataFrame, held: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def keyed(conn: Connection, titles: pl.DataFrame, held: pl.DataFrame) -> pl.DataFrame:
+    """Pair each person a 2002 or 2006 `br.tse_history` candidacy stands on with the holder of its corrected key.
+
+    Until the state-and-sequence join was fixed, those candidacies took another state's candidate's birth date, so
+    their persons were keyed apart from the person that holds the candidacy's own name and birth date. A pair merges
+    when one live person holds that key with the same birth date, and nothing tells the two apart: no differing tax
+    number, voter title, or gender, and no year both stood in. The reason column names what keeps a pair apart.
+    """
+    standing = (
+        held.filter(pl.col("misread"))
+        .select(*CANDIDACY, "person")
+        .unique()
+        .join(pl.read_parquet(MISREAD_ROWS), on=CANDIDACY)
+        .group_by("person")
+        .agg(pl.col("key").unique(), pl.col("birth").first(), pl.col("gender").drop_nulls().unique())
+        .filter(pl.col("key").list.len() == 1)
+        .with_columns(pl.col("key").list.first())
+    )
+    holders = pl.DataFrame(
+        conn.execute(
+            """select x.value, x.entity_id::text, p.birth_date, p.gender from external_id x
+               join person p on p.id = x.entity_id
+               where x.scheme = any(%s) and x.value = any(%s)
+                 and not exists (select from entity_merge m where m.entity_id = x.entity_id)
+                 and not exists (select from entity_retirement r where r.entity_id = x.entity_id)""",
+            [list(KEYS), standing["key"].to_list()],
+        ).fetchall(),
+        schema={"key": pl.String, "survivor": pl.String, "held_birth": pl.Date, "held_gender": pl.String},
+        orient="row",
+    ).unique()
+    single = holders.group_by("key").agg(pl.len()).filter(pl.col("len") == 1).select("key")
+    pairs = (
+        standing.join(holders.join(single, on="key"), on="key")
+        .filter((pl.col("person") != pl.col("survivor")) & (pl.col("birth") == pl.col("held_birth")))
+        .rename({"person": "duplicate"})
+    )
+    evidence = (
+        held.select(*CANDIDACY, "person")
+        .unique()
+        .join(unambiguous(titles).select(*CANDIDACY, "title", "cpf"), on=CANDIDACY, how="left")
+        .group_by("person")
+        .agg(
+            titles=pl.col("title").drop_nulls().unique(),
+            cpfs=pl.col("cpf").drop_nulls().unique(),
+            years=pl.col("year").unique(),
+        )
+    )
+
+    def differ(column: str) -> pl.Expr:
+        return (
+            (pl.col(column).list.len() > 0)
+            & (pl.col(f"{column}_held").list.len() > 0)
+            & (pl.col(column).list.set_intersection(pl.col(f"{column}_held")).list.len() == 0)
+        )
+
+    pairs = (
+        pairs.join(evidence, left_on="duplicate", right_on="person", how="left")
+        .join(evidence, left_on="survivor", right_on="person", how="left", suffix="_held")
+        .with_columns(
+            shared=pl.col("titles").list.set_intersection(pl.col("titles_held")).list.len() > 0,
+            reason=pl.when(pl.col("survivor").is_in(pairs["duplicate"].implode()))
+            .then(pl.lit("its holder merges into another person"))
+            .when(differ("cpfs"))
+            .then(pl.lit("tax numbers differ"))
+            .when(differ("titles"))
+            .then(pl.lit("voter titles differ"))
+            .when(
+                pl.col("held_gender").is_not_null()
+                & (pl.col("gender").list.len() > 0)
+                & ~pl.col("gender").list.contains(pl.col("held_gender"))
+            )
+            .then(pl.lit("genders differ"))
+            .when(pl.col("years").list.set_intersection(pl.col("years_held")).list.len() > 0)
+            .then(pl.lit("stood in the same year")),
+        )
+        .sort("survivor", "duplicate")
+    )
+    pairs.write_parquet(KEYED)
+    merging = pairs.filter(pl.col("reason").is_null())
+    kept = ", ".join(f"{reason} {n}" for reason, n in pairs.drop_nulls("reason").group_by("reason").len().iter_rows())
+    print(
+        f"key pairs {pairs.height}, merging {merging.height}, sharing a voter title {merging['shared'].sum()}; {kept}"
+    )
+    return merging.select("duplicate", "survivor", "key")
+
+
 def emit() -> Path:
     titles = pl.read_parquet(TITLES)
     with connect() as conn:
@@ -241,6 +352,25 @@ def emit() -> Path:
         )
         print(f"{tse_results.SOURCE} candidacies {found.height}, placed on a roster row {placed['person'].n_unique()}")
         held = pl.concat([held, placed])
+        pairs = keyed(conn, titles, held)
+        if pairs.height:
+            cs = Changeset(
+                conn,
+                pipeline=SOURCE,
+                version=VERSION,
+                summary=(
+                    "Brazilian candidates of 2002 and 2006 kept apart by another state's candidate's birth date, "
+                    "merged into the person who holds their own name and birth date"
+                ),
+                polity="BR",
+            )
+            for duplicate, survivor, _ in pairs.iter_rows():
+                cs.merge(UUID(duplicate), UUID(survivor))
+            folder = cs.write()
+            pairs.select("duplicate", "survivor", rule=pl.lit("key"), evidence="key").write_csv(
+                folder / "merges.tsv.gz", separator="\t", compression="gzip", check_extension=False
+            )
+            return folder
         rows = untitled(titles, held)
         print(f"{tse_results.SOURCE} persons on a roster row without a voter title {rows.height}")
         groups = plan(titles, held)
