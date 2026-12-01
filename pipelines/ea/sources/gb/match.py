@@ -797,6 +797,21 @@ def emit() -> Path:
                         entry["evidence"],
                     )
                 )
+        own = {
+            entity
+            for (entity,) in conn.execute(
+                "select m.entity_id from entity_merge m join changeset c on c.id = m.changeset_id where c.pipeline = %s",
+                [SOURCE],
+            ).fetchall()
+        }
+        with APART.open(newline="", encoding="utf-8") as handle:
+            for entry in csv.DictReader(handle, delimiter="\t"):
+                pair = UUID(entry["one"]), UUID(entry["two"])
+                for entity in pair:
+                    if entity in own and len({cs.survivors.get(person, person) for person in pair}) == 1:
+                        cs.unmerge(entity, entry["evidence"])
+                        tally["undone"] += 1
+                        merges.append((str(entity), "", "undone", entry["name"], entry["evidence"]))
         print(f"{len(merges)} merges by rule {dict(tally.most_common())}; refused {dict(refused.most_common())}")
         folder = cs.write()
         pl.DataFrame(merges, schema=["duplicate", "survivor", "rule", "name", "evidence"], orient="row").write_csv(
