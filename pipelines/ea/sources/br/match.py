@@ -672,12 +672,15 @@ def emit() -> Path:
             return found_by
 
         if ACROSS:
-            everyone = candidacies.with_columns(
-                final=pl.col("root").map_elements(lambda person: survivors.get(person, person), return_dtype=pl.String)
+            finals = pl.DataFrame(
+                {"root": list(survivors), "final": list(survivors.values())},
+                schema={"root": pl.String, "final": pl.String},
             )
-            careers = []
-            for person, slug, first, last, count, first_parties, last_parties in (
-                everyone.join(names.select("root", "slug").unique(), on="root")
+            shared = (
+                candidacies.select("root", "year", "party")
+                .join(names.select("root", "slug").unique(), on="root")
+                .join(finals, on="root", how="left")
+                .with_columns(final=pl.coalesce("final", "root"))
                 .group_by("final", "slug")
                 .agg(
                     first=pl.col("year").min(),
@@ -686,13 +689,12 @@ def emit() -> Path:
                     first_parties=pl.col("party").filter(pl.col("year") == pl.col("year").min()).drop_nulls().unique(),
                     last_parties=pl.col("party").filter(pl.col("year") == pl.col("year").max()).drop_nulls().unique(),
                 )
-                .iter_rows()
-            ):
-                careers.append((person, slug, first, last, count, set(first_parties), set(last_parties)))
-            slug_people = defaultdict(set)
-            for person, slug, *_ in careers:
-                slug_people[slug].add(person)
-            careers = [career for career in careers if len(slug_people[career[1]]) > 1]
+                .filter(pl.len().over("slug") > 1)
+            )
+            careers = [
+                (person, slug, first, last, count, set(first_parties), set(last_parties))
+                for person, slug, first, last, count, first_parties, last_parties in shared.iter_rows()
+            ]
             items_of: dict[str, set[str]] = defaultdict(set)
             for item, entity in taken.items():
                 items_of[survivors.get(entity, entity)].add(item)
@@ -700,8 +702,13 @@ def emit() -> Path:
                 for person in people:
                     items_of[person].add(item)
             births_of: dict[str, set[date]] = defaultdict(set)
-            for person, days in births.iter_rows():
-                births_of[survivors.get(person, person)] |= set(days)
+            for person, days in (
+                births.join(finals.rename({"root": "later"}), on="later", how="left")
+                .select(pl.coalesce("final", "later"), "birth")
+                .filter(pl.col("final").is_in(shared["final"].implode()))
+                .iter_rows()
+            ):
+                births_of[person] |= set(days)
             across = cross_state(careers, births_of, items_of)
             survivors.update(across)
             rules.update({person: ("across", "") for person in across})
