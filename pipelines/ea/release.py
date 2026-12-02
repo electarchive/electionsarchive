@@ -26,6 +26,7 @@ DATAVERSE = INPUTS / "dataverse.json"
 VERSION = re.compile(r"^\d{4}\.(0[1-9]|1[0-2])(\.[1-9]\d*)?(-rc\.[1-9]\d*)?$")
 REPOSITORY = "electarchive/electionsarchive"
 BOX = "storagebox:releases"
+STORE = "https://data.electionsarchive.com"
 SITE = "https://electionsarchive.com/"
 KEEP = ("plan.json", "review.json")
 FREE = 40 << 30
@@ -969,6 +970,11 @@ def _changes(manifest: dict[str, object]) -> str:
             f"{len(files) + len(SHARED) + 1:,} files, {size / (1 << 30):.1f} GiB in total, in three license bundles. "
             "ATTRIBUTION.md credits each source. SHA256SUMS lists a checksum for every file, and manifest.json describes each file, table, and country."
         ),
+        "",
+        (
+            f"Download the files from {STORE}/{manifest['version']}/. "
+            f"The page at {SITE}downloads/{manifest['version']} describes each table and has commands to fetch them."
+        ),
     ]
     return "\n".join(lines) + "\n"
 
@@ -1367,38 +1373,23 @@ def _gh(*args: str) -> str:
     ).stdout
 
 
-def _github(folder: Path, version: str, kind: str, names: list[str]) -> None:
+def _github(folder: Path, version: str, kind: str) -> None:
     tag = f"data-{version}"
     seen = subprocess.run(
-        ["gh", "release", "view", tag, "-R", REPOSITORY, "--json", "isDraft,assets"],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=120,
+        ["gh", "release", "view", tag, "-R", REPOSITORY], check=False, capture_output=True, text=True, timeout=120
     )
-    uploaded: set[str] = set()
     if seen.returncode == 0:
-        found = json.loads(seen.stdout)
-        if not found["isDraft"]:
-            raise RuntimeError(f"{tag} is already published")
-        uploaded = {str(asset["name"]) for asset in found["assets"]}
-    else:
-        _gh(
-            "release",
-            "create",
-            tag,
-            "--draft",
-            "--title",
-            f"Data {version}",
-            "--notes-file",
-            str(folder / "CHANGES.md"),
-            *(["--prerelease"] if kind == "rc" else []),
-        )
-    waiting = [folder / name for name in names if name not in uploaded]
-    for start in range(0, len(waiting), 20):
-        _gh("release", "upload", tag, *(str(path) for path in waiting[start : start + 20]))
-        print(f"uploaded {min(start + 20, len(waiting))} of {len(waiting)}", flush=True)
-    _gh("release", "edit", tag, "--draft=false", *(["--latest=false"] if kind == "rc" else ["--latest"]))
+        return
+    _gh(
+        "release",
+        "create",
+        tag,
+        "--title",
+        f"Data {version}",
+        "--notes-file",
+        str(folder / "CHANGES.md"),
+        *(["--prerelease", "--latest=false"] if kind == "rc" else ["--latest"]),
+    )
 
 
 def _md5(path: Path) -> str:
@@ -1481,15 +1472,20 @@ def publish(version: str) -> str:
         raise RuntimeError(f"{version} has no passing check of its current files; run ea release check {version}")
     manifest = _json(folder / "manifest.json")
     names = [*_sums(folder), "SHA256SUMS"]
-    _github(folder, version, kind, names)
+    subprocess.run(
+        ["rsync", "-a", "--partial", "--mkpath", "--files-from=-", f"{folder}/", f"{BOX}/{version}/"],
+        input="\n".join(names),
+        text=True,
+        check=True,
+    )
+    _github(folder, version, kind)
     if kind == "rc":
-        return f"data-{version}: published on GitHub as a prerelease"
-    subprocess.run(["rsync", "-a", "--partial", f"{folder}/", f"{BOX}/{version}/"], check=True)
+        return f"data-{version}: on the Storage Box, linked from a GitHub prerelease"
     deposited = _dataverse(folder, manifest, version)
     recorded = record(version, manifest)
     for entry in _list(manifest["files"]):
         (folder / str(entry["file"])).unlink(missing_ok=True)
-    return f"data-{version}: on GitHub and the Storage Box; {deposited}; release changeset {recorded}"
+    return f"data-{version}: on the Storage Box, linked from GitHub; {deposited}; release changeset {recorded}"
 
 
 def record(version: str, manifest: dict[str, object]) -> str:

@@ -90,7 +90,6 @@
   const unbundled = new SvelteSet<string>();
   let format = $state<"parquet" | "csv" | "both">("parquet");
   let search = $state("");
-  let tab = $state<"curl" | "gh">("curl");
   let isEverything = $state(true);
 
   const isPicked = (table: string) => isEverything || picked.has(table);
@@ -188,19 +187,9 @@
     ...shared.map((file) => fileUrl(origin, calver, file)),
     ...chosen.map((file) => fileUrl(origin, calver, file.file)),
   ]);
-  const curl = $derived(
+  const command = $derived(
     `curl -L --remote-name-all \\\n  ${urls.map((url) => `"${url}"`).join(" \\\n  ")}`,
   );
-  const gh = $derived(
-    [
-      `gh release download data-${calver} -R electarchive/electionsarchive \\`,
-      ...[...shared, ...chosen.map((file) => file.file)].map(
-        (file, index, all) =>
-          `  -p '${file}'${index === all.length - 1 ? "" : " \\"}`,
-      ),
-    ].join("\n"),
-  );
-  const command = $derived(tab === "curl" ? curl : gh);
   const groups = $derived(groupFiles(chosen));
   const needle = $derived(fold(search.trim()));
   const matching = $derived(
@@ -535,15 +524,6 @@
       </p>
     {:else}
       <div class="grid gap-2">
-        <Segmented
-          options={[
-            { value: "curl", label: "curl" },
-            { value: "gh", label: m.downloads_build_gh() },
-          ]}
-          bind:value={tab}
-          label={m.downloads_build_tool()}
-          size="sm"
-        />
         <pre
           class="overflow-auto rounded-sm border border-border bg-secondary px-3 py-2.5 font-figures text-xs/relaxed whitespace-pre max-block-56">{command}</pre>
         <div class="flex flex-wrap gap-2">

@@ -26,10 +26,15 @@ const SHARED_LABELS: Record<(typeof SHARED_FILES)[number], () => string> = {
 
 export const sharedLabel = (file: SharedFile) => SHARED_LABELS[file]();
 
+export const STORE = "https://data.electionsarchive.com";
+
+export const storeUrl = (calver: string, file: string) =>
+  `${STORE}/${calver}/${file}`;
+
 export const quickstart = (calver: string) => [
   {
     text: m.downloads_step_download(),
-    code: `gh release download data-${calver} -R electarchive/electionsarchive -p '*.parquet' -p electionsarchive.sql -p gaps.csv -p SHA256SUMS`,
+    code: String.raw`curl -LO ${storeUrl(calver, "SHA256SUMS")} && grep -E '(\.parquet|electionsarchive\.sql|gaps\.csv)$' SHA256SUMS | sed 's|^.* |${storeUrl(calver, "")}|' | xargs curl -L --remote-name-all`,
   },
   {
     text: m.downloads_step_verify(),
@@ -61,9 +66,6 @@ export const fileUrl = (origin: string, calver: string, file: string) =>
 
 export const latestUrl = (origin: string, file: string) =>
   `${origin}/downloads/latest/${file}`;
-
-export const githubUrl = (calver: string, file: string) =>
-  `${REPOSITORY}/releases/download/data-${calver}/${file}`;
 
 export const FORMAT_NAMES: Record<Format, string> = {
   parquet: "Parquet",

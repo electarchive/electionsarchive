@@ -112,8 +112,8 @@ def main() -> None:
         help="status: write each country's tier and blockers to data/ops/completeness.json; plan: write the tiers, "
         "target, changes, and review sample of a version to data/releases/<version>/plan.json and review.json "
         "without exporting; build: write the bundles (Parquet, CSV, and GeoParquet), manifest, and CHANGES.md; "
-        "check: verify a build and write check.json; publish: put a checked build on GitHub, the Storage Box, and "
-        "Dataverse, then record it",
+        "check: verify a build and write check.json; publish: put a checked build on the Storage Box and Dataverse, "
+        "link it from a GitHub release, then record it",
     )
     releasing.add_argument("action", choices=("status", "plan", "build", "check", "publish"))
     releasing.add_argument(
