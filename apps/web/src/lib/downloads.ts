@@ -76,6 +76,10 @@ export function countryOf(file: ReleaseFile) {
     const code = /^([a-z]{2})(?:-[a-z0-9]+)?_/u.exec(file.part)?.[1];
     return code?.toUpperCase() ?? null;
   }
+  if (file.table === "geometry") {
+    const code = /^([a-z]{2})\./u.exec(file.part)?.[1];
+    return code?.toUpperCase() ?? null;
+  }
   return null;
 }
 

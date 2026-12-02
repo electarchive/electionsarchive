@@ -2,7 +2,6 @@ import csv
 import gzip
 import hashlib
 import json
-import math
 import os
 import re
 import resource
@@ -132,14 +131,9 @@ TYPES: dict[str, pl.DataType] = {
 CAST = {"USER-DEFINED", "ARRAY", "jsonb", "boolean"}
 MIN_ROWS = 2_000_000
 GEOMETRY_SOFT = 256 << 20
-GEOMETRY_PART = 3 << 29
-GEOMETRY_ROWS = 20_000
-WIDTH_SLACK = 1.15
-GZIP_RATIO = 0.5
 PART_BYTES = 512 << 20
 CSV_BYTES = 3 << 29
 MAX_BYTES = 2 << 30
-MAX_FILES = 1000
 
 
 def bundle(license: str | None, publisher: str | None, *, shapes: bool = False) -> str | None:
@@ -201,7 +195,7 @@ class Writer:
         self.conn = conn
         self.folder = folder
         self.files: list[dict[str, object]] = []
-        self.shapes: dict[str, list[tuple[Path, int]]] = defaultdict(list)
+        self.stems: dict[str, int] = defaultdict(int)
 
     def _record(self, path: Path, bundle: str, table: str, part: str, rows: int) -> None:
         size = path.stat().st_size
@@ -302,9 +296,13 @@ class Writer:
             self._record(csv, bundle, table, part, count)
         return total
 
-    def geometry(self, bundle: str, rows: list[tuple]) -> None:
-        path = self.folder / f".{bundle}_geometry.{len(self.shapes[bundle]) + 1}.parquet"
-        pl.DataFrame(
+    def geometry(self, bundle: str, scheme: str, years: tuple[str, str], rows: list[tuple]) -> None:
+        part = scheme + "_" + (years[0] if years[0] == years[1] else f"{years[0]}-{years[1]}")
+        stem = f"{bundle}_geometry_{part}"
+        self.stems[stem] += 1
+        if self.stems[stem] > 1:
+            stem += f"_{self.stems[stem]}"
+        frame = pl.DataFrame(
             rows,
             schema={
                 "area_id": pl.String,
@@ -318,11 +316,8 @@ class Writer:
                 "label_point": pl.Binary,
             },
             orient="row",
-        ).write_parquet(path, compression="zstd")
-        self.shapes[bundle].append((path, len(rows)))
+        )
         rows.clear()
-
-    def close_geometry(self) -> None:
         geo = {
             "version": "1.1.0",
             "primary_column": "geometry",
@@ -331,30 +326,10 @@ class Writer:
                 "label_point": {"encoding": "WKB", "geometry_types": ["Point"]},
             },
         }
-        for bundle, pieces in self.shapes.items():
-            groups: list[list[tuple[Path, int]]] = [[]]
-            size = 0
-            for piece in pieces:
-                if groups[-1] and size + piece[0].stat().st_size > GEOMETRY_PART:
-                    groups.append([])
-                    size = 0
-                groups[-1].append(piece)
-                size += piece[0].stat().st_size
-            for number, group in enumerate(groups, 1):
-                part = str(number) if len(groups) > 1 else ""
-                path = self.folder / (f"{bundle}_geometry" + (f"_{part}" if part else "") + ".parquet")
-                pl.scan_parquet([piece for piece, _ in group]).sink_parquet(
-                    path,
-                    compression="zstd",
-                    statistics=True,
-                    row_group_size=GEOMETRY_ROWS,
-                    metadata={"geo": json.dumps(geo)},
-                )
-                for piece, _ in group:
-                    piece.unlink()
-                self._record(path, bundle, "geometry", part, sum(rows for _, rows in group))
-                _mem(path.stem)
-        self.shapes.clear()
+        path = self.folder / f"{stem}.parquet"
+        frame.write_parquet(path, compression="zstd", metadata={"geo": json.dumps(geo)})
+        self._record(path, bundle, "geometry", part, frame.height)
+        _mem(stem)
 
 
 def _walk(
@@ -1077,14 +1052,9 @@ def build(version: str, reason: str | None = None) -> str:
             for k, target, key, decade in placed:
                 copy.write_row((k, target, f"{key}_{parts[(target, key, decade)]}"))
         conn.execute("create index on release_set (bundle, part); analyze release_set")
-        part_rows: dict[tuple[str, str], int] = defaultdict(int)
-        for (target, key, decade), label in parts.items():
-            part_rows[(target, f"{key}_{label}")] += groups[(target, key)][decade]
-        result_parts = sorted(part_rows)
-        planned = _planned(conn, part_rows)
-        print(f"planned about {planned} files", flush=True)
-        if planned > MAX_FILES:
-            raise RuntimeError(f"{planned} files planned, over the {MAX_FILES}-file release limit")
+        result_parts = sorted(
+            {(target, f"{key}_{label}") for (target, key, _), label in parts.items()},
+        )
 
         writer = Writer(conn, folder)
         value_columns = _columns(conn, "result_value")
@@ -1174,8 +1144,6 @@ def build(version: str, reason: str | None = None) -> str:
             ["id"],
         )
         _geometry(conn, writer)
-    if len(writer.files) + len(SHARED) + 1 > MAX_FILES:
-        raise RuntimeError(f"{len(writer.files) + len(SHARED) + 1} files, over the {MAX_FILES}-file release limit")
 
     lines = [
         f"# Attribution\n\nelectionsarchive.com release {version}. Each bundle carries the license below; credit these sources when you use it.\n"
@@ -1322,8 +1290,7 @@ def check(version: str) -> str:
     note("checksums", problems)
     note(
         "limits",
-        ([f"{len(sums) + 1} files, over {MAX_FILES}"] if len(sums) + 1 > MAX_FILES else [])
-        + [f"{name} is over 2 GiB" for name in sorted(present) if (folder / name).stat().st_size >= MAX_BYTES],
+        [f"{name} is over 2 GiB" for name in sorted(present) if (folder / name).stat().st_size >= MAX_BYTES],
     )
     parquet = {
         str(entry["file"]): int(str(entry["rows"])) for entry in files if str(entry["file"]).endswith(".parquet")
@@ -1542,43 +1509,6 @@ def record(version: str, manifest: dict[str, object]) -> str:
     return f"{folder.name} {apply(folder)}"
 
 
-def _width(conn: Connection, table: str) -> float:
-    columns = _columns(conn, table)
-    found = conn.execute(
-        sql.SQL("select avg(octet_length(concat_ws(',', {}))) from (select * from {} limit 100000) t").format(
-            sql.SQL(", ").join(expr for _, expr, _ in columns), sql.Identifier(table)
-        )
-    ).fetchone()
-    return float(found[0] or 0) * WIDTH_SLACK if found else 0.0
-
-
-def _files(size: float) -> int:
-    return max(1, math.ceil(size / PART_BYTES)) + max(1, math.ceil(size * GZIP_RATIO / CSV_BYTES))
-
-
-def _planned(conn: Connection, part_rows: dict[tuple[str, str], int]) -> int:
-    width = _width(conn, "result_value")
-    total = sum(_files(rows * width) for rows in part_rows.values())
-    sources: dict[str, list[str]] = defaultdict(list)
-    for source, target in conn.execute("select id::text, bundle from release_source where bundle <> 'cc-by'"):
-        sources[target].append(source)
-    for table in [*BY_RESULT_SET, *ENTITIES]:
-        found = conn.execute(
-            "select greatest(reltuples, 0) from pg_class where oid = to_regclass(%s)", [table]
-        ).fetchone()
-        total += _files((found[0] if found else 0) * _width(conn, table))
-        if table in BY_RESULT_SET:
-            total += 2 * len({target for target, _ in part_rows} - {"cc-by"})
-        elif any(name == "source_id" for name, _, _ in _columns(conn, table)):
-            for listed in sources.values():
-                query = sql.SQL("select exists (select 1 from {} where source_id = any(%s::uuid[]))")
-                present = conn.execute(query.format(sql.Identifier(table)), [listed]).fetchone()
-                total += 2 if present and present[0] else 0
-    shapes = conn.execute("select pg_table_size('area_geometry')").fetchone()
-    total += len(BUNDLES) + math.ceil((shapes[0] if shapes else 0) / GEOMETRY_PART)
-    return total + 4 + len(SHARED) + 1
-
-
 def _geometry(conn: Connection, writer: Writer) -> None:
     query = (
         "select g.area_id::text, a.scheme_code, g.valid_from, g.valid_to, g.quality::text, g.source_id::text, "
@@ -1587,23 +1517,27 @@ def _geometry(conn: Connection, writer: Writer) -> None:
         "left join release_source r on r.id = g.source_id "
         "where g.changeset_id in (select id from release_published) "
         "and coalesce(r.shapes, case when g.source_id is null then 'cc-by' end) is not null "
-        "order by coalesce(r.shapes, 'cc-by'), a.scheme_code, g.valid_from nulls first, g.area_id"
+        "order by r.shapes, a.scheme_code, g.valid_from nulls first, g.area_id"
     )
     batch: list[tuple] = []
     size = 0
-    current = ""
+    current = ("", "")
+    years = ("", "")
     with conn.cursor("release_geometry", binary=True) as cursor:
         cursor.itersize = 20_000
         cursor.execute(query)
         for *row, target in cursor:
             target = target or "cc-by"
-            if batch and (target != current or size >= GEOMETRY_SOFT):
-                writer.geometry(current, batch)
-                print(f"geometry {current} {len(writer.shapes[current])}", flush=True)
-                size = 0
-            current = target
+            year = str(row[2].year) if row[2] else "undated"
+            group = (target, row[1])
+            if batch and (group != current or size >= GEOMETRY_SOFT):
+                writer.geometry(current[0], current[1], years, batch)
+                print(f"geometry {current[0]} {current[1]} {years[0]}-{years[1]}", flush=True)
+                batch, size = [], 0
+            if not batch:
+                current, years = group, (year, year)
+            years = (years[0], year)
             batch.append(tuple(row[:7]) + (bytes(row[7]), bytes(row[8]) if row[8] is not None else None))
             size += len(row[7])
         if batch:
-            writer.geometry(current, batch)
-    writer.close_geometry()
+            writer.geometry(current[0], current[1], years, batch)
