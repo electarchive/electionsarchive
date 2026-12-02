@@ -23,6 +23,7 @@ import { remember } from "#lib/server/cache.js";
 import { countedContest, countedElection } from "#lib/server/counted.js";
 import { counting, isFresh, liveOf } from "#lib/server/counting.js";
 import { db } from "#lib/server/db/index.js";
+import { standing } from "#lib/server/downloads.js";
 import { logos, partiesIn } from "#lib/server/logos.js";
 import { proseColumns, proseJoin } from "#lib/server/prose.js";
 import {
@@ -491,7 +492,10 @@ export async function coverage(polity: string) {
   if (!/^[a-z]{2,3}(-[a-z0-9]+)?$/.test(polity)) {
     error(404);
   }
-  const goals = await found(call(router.coverage.goals, { polity }));
+  const [goals, released] = await Promise.all([
+    found(call(router.coverage.goals, { polity })),
+    standing(),
+  ]);
   const isFlat =
     polity !== "us" && Object.keys(goals.summary.regions).length === 0;
   const gaps = Object.fromEntries(
@@ -510,13 +514,46 @@ export async function coverage(polity: string) {
       ),
     ),
   );
-  return { kind: "coverage" as const, polity, isFlat, ...goals, gaps };
+  return {
+    kind: "coverage" as const,
+    polity,
+    isFlat,
+    ...goals,
+    gaps,
+    standing: {
+      calver: released.calver,
+      tiers: released.tiers,
+      target:
+        released.target?.items.find((item) => item.polity === polity) ?? null,
+      targetVersion: released.target?.version ?? null,
+      polity: released.polities.find((entry) => entry.code === polity) ?? null,
+    },
+  };
 }
 
 export async function coverageOverview() {
+  const [overview, released] = await Promise.all([
+    call(router.coverage.overview),
+    standing(),
+  ]);
   return {
     kind: "coverage_overview" as const,
-    ...(await call(router.coverage.overview)),
+    ...overview,
+    standing: {
+      calver: released.calver,
+      tiers: released.tiers,
+      target: released.target,
+      polities: Object.fromEntries(
+        released.polities.map((entry) => [
+          entry.code,
+          {
+            tier: entry.tier,
+            previous: entry.previous_tier,
+            provisional: entry.provisional,
+          },
+        ]),
+      ),
+    },
   };
 }
 

@@ -37,6 +37,7 @@
   import Classes from "#routes/coverage/classes.svelte";
   import Share from "#routes/coverage/share.svelte";
   import Tone from "#routes/coverage/tone.svelte";
+  import Standing from "./standing.svelte";
 
   const { data }: { data: PageData } = $props();
 
@@ -852,6 +853,22 @@
         </p>
       {/if}
     </header>
+
+    {#if data.standing.polity != null && data.standing.calver != null && data.standing.tiers.length > 0}
+      <section
+        aria-labelledby="coverage-standing"
+        class="grid bg-card px-3.5 pbs-4 pbe-4"
+      >
+        <Standing
+          name={summary.name}
+          calver={data.standing.calver}
+          tiers={data.standing.tiers}
+          polity={data.standing.polity}
+          target={data.standing.target}
+          targetVersion={data.standing.targetVersion}
+        />
+      </section>
+    {/if}
 
     {#if data.readiness.length > 0}
       <section

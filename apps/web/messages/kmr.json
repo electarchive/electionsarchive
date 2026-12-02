@@ -2880,7 +2880,6 @@
   "coverage_overview_totals": "Di arşîvê de {elections} hilbijartin û {contests} pêşbazî hene, ji {first} heta {last}.",
   "coverage_overview_column_country": "Welat",
   "coverage_overview_column_span": "Salên di arşîvê de",
-  "coverage_overview_how": "Jimartin çawa dixebite",
   "coverage_overview_explain_count": "Lîsteya fermî ya her welatî ji yasayan, komîsyonên hilbijartinê û saziyên statîstîkê yên li ser rûpela wî welatî hatine navkirin tê girtin. Tomarên arşîvê bi xwe biryar nadin ka çi tê lîsteyê.",
   "coverage_overview_explain_gaps": "Gava ji bo cureyek hilbijartinê an çend salan lîsteyeke fermî tune be, rûpela welat wê yekê dibêje û texmîn nake.",
   "coverage_level_br_president": "Hilbijartinên serokatiyê",
@@ -3003,6 +3002,80 @@
   "coverage_unsurveyed": "Hîn nehatiye lêkolînkirin",
   "coverage_unsurveyed_hint": "Ev welat û herêm rêveberiyên xwe hildibijêrin, lê serjimariya wan a hilbijartinan hîn dest pê nekiriye, ji ber vê yekê arşîv hîn nizane divê kîjan hilbijartinan bigire. Her yek hilbijartinên ku arşîv jixwe digire nîşan dide.",
   "coverage_unsurveyed_held": "Hilbijartinên di arşîvê de: {elections}",
+  "coverage_status_held": "Encam hene",
+  "coverage_status_queued": "Tê barkirin",
+  "coverage_status_open": "Nehatiye destpêkirin",
+  "coverage_status_blocked": "Astengkirî",
+  "coverage_headline": "Di arşîvê de encamên {held} ji {total} cureyên hilbijartinê yên li {countries} welatan hene.",
+  "coverage_headline_note": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Gava pêşbaziyeke cureyekî hilbijartinê di arşîvê de hebe, ew cure wekî “Encam hene” tê hesibandin. “Astengkirî” tê wê wateyê ku çavkaniyek heye, lê arşîv hîn nikare xwe bigihîne wê. {countText} cureyê din ê hilbijartinê li derveyî çarçoveyê ye û li vir nayê hesibandin.",
+        "countPlural=*": "Gava pêşbaziyeke cureyekî hilbijartinê di arşîvê de hebe, ew cure wekî “Encam hene” tê hesibandin. “Astengkirî” tê wê wateyê ku çavkaniyek heye, lê arşîv hîn nikare xwe bigihîne wê. {countText} cureyên din ên hilbijartinê li derveyî çarçoveyê ne û li vir nayên hesibandin."
+      }
+    }
+  ],
+  "coverage_spec_countries": "Welat û herêmên girêdayî",
+  "coverage_spec_surveyed": "Lêkolînkirî",
+  "coverage_spec_contests": "Pêşbazî",
+  "coverage_spec_updated": "Rojanekirin",
+  "coverage_spec_release": "Astên li gorî weşanê",
+  "coverage_tiers_title": "Rewşa her welatî",
+  "coverage_tiers_release": "Ast li gorî weşana {version}.",
+  "coverage_tiers_filter": "Ji bo ku li jêr tenê welatên wê bibînî, asteke hilbijêre.",
+  "coverage_target": "Di weşana bê ({version}) de armanc ew e ku {countries} bigihîjin asta {tier}.",
+  "coverage_world_title": "Hemû welat bi awirekê",
+  "coverage_world_lede": "Her çarçik welatek an herêmeke ye ku hilbijartinên xwe li dar dixe. Ji bo hejmaran mişkê bibe ser çarçikê. Ji bo ku rûpela vegirtinê ya welat vebe, çarçikê hilbijêre.",
+  "coverage_world_label": "Welat û herêm, li gorî pêşveçûnê rêzkirî",
+  "coverage_world_tile": "{name}, {tier}",
+  "coverage_world_by_tier": "Pile",
+  "coverage_world_by_kinds": "Cureyên hilbijartinê",
+  "coverage_world_color": "Rengkirina çarçikan",
+  "coverage_world_held": "Encam hene",
+  "coverage_world_queued": "Tê barkirin",
+  "coverage_world_missing": "Dest pê nekiriye an asteng e",
+  "coverage_world_unsurveyed": "Hilbijartinên vî welatî hîn di arşîvê de nehatine lîstekirin.",
+  "coverage_kinds_held": "{held} ji {total}",
+  "coverage_col_elections": "Hilbijartin",
+  "coverage_col_kinds": "Cureyên bi encam",
+  "coverage_table_title": "Welat bi welat",
+  "coverage_find": "Li welatekî bigere",
+  "coverage_scope_label": "Nîşan bide",
+  "coverage_scope_all": "Hemû",
+  "coverage_scope_surveyed": "Lêkolînkirî",
+  "coverage_tier_clear": "Parzûna pileyê rake",
+  "coverage_showing": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} welat",
+        "countPlural=*": "{countText} welat"
+      }
+    }
+  ],
+  "coverage_sort_by": "Li gorî {column} rêz bike",
+  "coverage_none_match": "Tu welat nehat dîtin.",
+  "coverage_standing_title": "Rewş",
+  "coverage_standing_lede": "Rewşa {country} li ser astên temambûnê yên arşîvê, li gorî weşana {version}. Dema daneyên welatekî kontrolên astekê derbas bikin, ew welat wê astê distîne. Her ast hemû astên li jêr xwe dixwaze.",
+  "coverage_standing_reached": "Gihîştî",
+  "coverage_standing_next": "Ya din",
+  "coverage_standing_later": "Paşê",
+  "coverage_standing_target": "Armanc: weşana {version}",
+  "coverage_standing_missing": "Hîn kêm",
+  "coverage_standing_none": "Hîn ast tune: hemû hilbijartinên vî welatî hîn di arşîvê de nehatine rêzkirin.",
+  "coverage_goal_progress": "{done} ji {total} temam",
+  "coverage_goal_latest": "Hilbijartinên neteweyî yên dawî",
   "map_no_results": "Ji bo vê pêşbaziyê encam tune ne",
   "map_missing_title": "Ji bo vê pêşbaziyê nexşe tune",
   "map_missing_places": "Arşîv sînorên {noun} tune ye, ji ber vê yekê ev encam li ser nexşeyê nayên xêzkirin. Tabloya li jêr wan li gorî {noun} lîste dike.",
@@ -4634,8 +4707,6 @@
   "downloads_not_latest_link": "Here weşana herî dawî: {version}",
   "downloads_contents_nav": "Li vê rûpelê",
   "downloads_contents": "Naverok",
-  "downloads_lead_label": "encamên hilbijartinan",
-  "downloads_lead_span": "ji {first} heta {last}",
   "downloads_delta_title": "Guhertina ji weşana {version} ve",
   "downloads_delta_head": "Guhertin ji {version} û vir ve",
   "downloads_span_line": "Hilbijartinên ji {first} heta {last}.",
@@ -4678,7 +4749,6 @@
   "downloads_country_open": "Rûpela {country} veke",
   "downloads_worldwide": "Hemû cîhan",
   "downloads_other": "Yên din",
-  "downloads_breakdown": "Li gorî cureyan",
   "downloads_shapes": "Sînor",
   "downloads_shapes_lede": "Şeklên sînoran ên cihên ku encam li wan tên ragihandin. Ew li gorî koma sînoran hatine dabeşkirin. Ger sînorên cihekî guherîbin, ji bo her guhertoyê şeklekî wî yê cuda heye.",
   "downloads_col_boundaries": "Koma sînoran",
@@ -4733,20 +4803,12 @@
   "downloads_change_edit": "Guhertin",
   "downloads_change_release": "Weşan",
   "downloads_files": "Pel",
-  "downloads_files_lede": "Her tablo hem wekî Parquet hem jî wekî CSV ya bi gzip pêçayî heye. Pel li gorî koma lîsansê hatine dabeşkirin. Pelên encaman herwiha li gorî welat hatine dabeşkirin. Sînor tenê wekî GeoParquet hene. Her girêdana li jêr li ser vê malperê dimîne û te dişîne pelê li GitHubê.",
-  "downloads_sizes_caption": "Mezinahiya daxistinê li gorî pakêta lîsansê û formatê",
-  "downloads_col_bundle": "Pakêt",
-  "downloads_col_total": "Tevahî",
   "downloads_shared": "Pelên hevpar",
   "downloads_shared_sql": "Skrîpta DuckDB ku her pelê Parquet wekî view vedike",
   "downloads_shared_sums": "Koda kontrolê ya SHA-256 ji bo her pelî",
   "downloads_shared_manifest": "Her pel bi tablo, pakêt, hejmara rêzan, mezinahî û koda kontrolê ya xwe",
   "downloads_shared_attribution": "Çavkanî û behskirina ku her lîsans dixwaze",
   "downloads_shared_gaps": "Her valahiya naskirî ya arşîvê, bi sedema wê û çavkaniyên ku hatine kontrolkirin",
-  "downloads_tables": "Tablo",
-  "downloads_filter": "Parzûn",
-  "downloads_filter_placeholder": "Tablo, welat an pel",
-  "downloads_files_none": "Tu pel nehat dîtin.",
   "downloads_rows": [
     {
       "declarations": [
@@ -4823,6 +4885,264 @@
   "downloads_formula_referendum": "Referandum",
   "downloads_question_counter_proposal": "Pêşniyara dijber",
   "downloads_question_tie_break": "Pirsa yekalîker",
+  "downloads_build_title": "Daxistinekê amade bike",
+  "downloads_build_lede": "Tablo, welat, format û lîsansên ku ji te re pêwîst in hilbijêre. Paşê fermanek tê amadekirin. Ev ferman tam wan pelan bi checksuman û skrîpta DuckDB re dadixîne.",
+  "downloads_build_tables": "Tablo",
+  "downloads_build_all": "Hemû",
+  "downloads_build_none": "Ne yek jî",
+  "downloads_build_countries": "Welat",
+  "downloads_build_countries_note": "Encam û şeklên sînoran li gorî welatan hatine dabeşkirin. Tabloyên din tevahiya cîhanê digirin. Ji ber vê yekê ew her tim bi tevahî tên daxistin.",
+  "downloads_build_all_countries": "Hemû welat",
+  "downloads_build_chosen": "Welatên bijartî",
+  "downloads_build_remove": "{country} rake",
+  "downloads_build_country_search": "Li welatekî bigere",
+  "downloads_build_no_country": "Tu welat nehat dîtin.",
+  "downloads_build_format": "Format",
+  "downloads_build_both": "Herdu",
+  "downloads_build_format_note": "Parquet piçûktir e û cureyên stûnan diparêze. Pelên CSV bi gzip hatine komprêskirin. Şeklên sînoran tenê wekî GeoParquet hene.",
+  "downloads_build_license": "Pakêtên lîsansê",
+  "downloads_build_selection": "Daxistina te",
+  "downloads_build_tally": "{files} pel, {rows} rêz",
+  "downloads_build_empty": "Tiştek nehatiye bijartin. Herî kêm tabloyekê bibijêre.",
+  "downloads_build_tool": "Amûra daxistinê",
+  "downloads_build_gh": "GitHub CLI",
+  "downloads_build_copy": "Fermanê kopî bike",
+  "downloads_build_save": "Lîsteya URL tomar bike",
+  "downloads_build_shared_note": "Ferman {files} jî dadixîne.",
+  "downloads_build_reset": "Bijardeyan paqij bike",
+  "downloads_build_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} pel di vê bijartinê de",
+        "countPlural=*": "{countText} pel di vê bijartinê de"
+      }
+    }
+  ],
+  "downloads_changes_busiest": "Xetên herî çalak",
+  "downloads_changes_changesets": "Komeyên guhertinan ên weşandî",
+  "downloads_changes_result_sets": "Komên encaman",
+  "downloads_changes_superseding": "Komên encaman ên ku şûna yên berê digirin",
+  "downloads_changes_pipelines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ji {countText} xeta pêvajoyê 10 yên pêşîn",
+        "countPlural=*": "Ji {countText} xetên pêvajoyê 10 yên pêşîn"
+      }
+    }
+  ],
+  "downloads_changes_tiers": "Welatên ku asta wan guherî",
+  "downloads_col_tier": "Pile",
+  "downloads_commit": "Commita kodê",
+  "downloads_country_download": "{country} daxîne",
+  "downloads_country_gaps": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} valahiya naskirî",
+        "countPlural=*": "{countText} valahiyên naskirî"
+      }
+    }
+  ],
+  "downloads_dictionary": "Tablo",
+  "downloads_dictionary_lede": "Hemû tabloyên weşanê li gorî naveroka xwe hatine komkirin. Tablo bi rêya ID'yan bi hev ve girêdayî ne. electionsarchive.sql hemûyan wekî view'ên DuckDB vedike.",
+  "downloads_dictionary_split": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Li gorî welatan dabeşkirî: {countText} welat.",
+        "countPlural=*": "Li gorî welatan dabeşkirî: {countText} welat."
+      }
+    }
+  ],
+  "downloads_dictionary_parts": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Di {countText} beşê de.",
+        "countPlural=*": "Di {countText} beşan de."
+      }
+    }
+  ],
+  "downloads_format_version": "Guhertoya formatê",
+  "downloads_from_code": "Ji kodê",
+  "downloads_gap_known": "Kêmasiyên naskirî",
+  "downloads_gap_known_note": "Hemû çavkanî hatine ceribandin. Ev dane di tu yekê ji wan de tune ye.",
+  "downloads_gap_blocked": "Astengkirî",
+  "downloads_gap_blocked_note": "Çavkaniyek heye, lê arşîv hîn nikare xwe bigihîne wê.",
+  "downloads_gap_inapplicable": "Ne têkildar",
+  "downloads_gap_inapplicable_note": "Li wir ev asta hûrguliyê tune ye. Ji ber vê yekê tiştek nîne ku were berhevkirin.",
+  "downloads_gaps": "Valahiyên naskirî",
+  "downloads_gaps_lede": "Cihên ku daneyên arşîvê lê kêm in û sedemên wan. Her valahî di gaps.csv de rêzek e. Di wê rêzê de sedem, çavkaniyên hatine kontrolkirin û dîroka kontrola dawî hene.",
+  "downloads_gaps_by_country": "Li gorî welatan",
+  "downloads_gaps_coverage": "Vegirtina hemû welatan bibîne",
+  "downloads_gaps_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} rêz bi sedem û çavkaniyan",
+        "countPlural=*": "{countText} rêz bi sedem û çavkaniyan"
+      }
+    }
+  ],
+  "downloads_goal_national": "Hilbijartinên neteweyî",
+  "downloads_goal_fine": "Hûrgiliya zêde",
+  "downloads_goal_subnational": "Eyalet û herêm",
+  "downloads_goal_referendums": "Referandum",
+  "downloads_goal_ep": "Parlamentoya Ewropayê",
+  "downloads_goal_local": "Hilbijartinên herêmî",
+  "downloads_goal_census": "Salnameya hilbijartinan",
+  "downloads_goal_shapes": "Şeklên sînoran",
+  "downloads_goal_done": "{done} ji {total} temam bûne",
+  "downloads_kind_rc": "Berendamê weşanê",
+  "downloads_kind_stable": "Weşana stabîl",
+  "downloads_levels_title": "Astên hûrguliyê",
+  "downloads_levels_lede": "Cureyên hilbijartinan û pêşbaziyan ên di vê weşanê de, awayê jimartina dengan û komên sînoran ên ku encam li ser nexşeyê bi wan ve tên girêdan.",
+  "downloads_overview": "Bi kurtî",
+  "downloads_previous": "Weşana berê",
+  "downloads_section_results": "Encam",
+  "downloads_section_elections": "Hilbijartin, pêşbazî û wezîfe",
+  "downloads_section_people": "Kes û partî",
+  "downloads_section_geography": "Cih û sînor",
+  "downloads_section_provenance": "Çavkanî û dîrok",
+  "downloads_section_census": "Referansa vegirtinê",
+  "downloads_section_other": "Yên din",
+  "downloads_shape_sets": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} koma sînoran",
+        "countPlural=*": "{countText} komên sînoran"
+      }
+    }
+  ],
+  "downloads_shared_changes": "Guhertinên ji weşana berê ve, li gorî pêvajo û welat",
+  "downloads_sort_tier": "Ast",
+  "downloads_strip_hint": "Welatekî hilbijêre û pelên wî daxîne.",
+  "downloads_strip_pick": "{country}, {count} encam. Vî welatî daxîne.",
+  "downloads_strip_rest": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} welatê din",
+        "countPlural=*": "{countText} welatên din"
+      }
+    }
+  ],
+  "downloads_strip_title": "{count} encam li gorî welatan",
+  "downloads_tier_none": "Hîn nehatiye lêkolîn",
+  "downloads_tier_none_note": "Hîn hemû hilbijartinên vî welatî di arşîvê de nehatine lîstekirin.",
+  "downloads_tier_surveyed": "Hatiye lêkolîn",
+  "downloads_tier_surveyed_note": "Hemû hilbijartinên welat hatine lîstekirin. Berhevkirina daneyan dest pê kiriye.",
+  "downloads_tier_national": "Neteweyî",
+  "downloads_tier_national_note": "Encamên hilbijartinên neteweyî yên dawî.",
+  "downloads_tier_history": "Dîroka neteweyî",
+  "downloads_tier_history_note": "Encamên hemû hilbijartinên neteweyî, ji ya yekem û vir ve.",
+  "downloads_tier_fine": "Hûrgiliya zêde",
+  "downloads_tier_fine_note": "Encam heta yekeyên herî biçûk ên ku rayedar diweşînin.",
+  "downloads_tier_subnational": "Binneteweyî",
+  "downloads_tier_subnational_note": "Eyalet û herêm, referandum û hilbijartinên Parlamentoya Ewropayê.",
+  "downloads_tier_local": "Herêmî",
+  "downloads_tier_local_note": "Hilbijartinên herêmî jî.",
+  "downloads_tier_next": "Pêdiviyên ji bo {tier}",
+  "downloads_tier_provisional": "Demkî",
+  "downloads_tiers_title": "Astên temambûnê",
+  "downloads_tiers_lede": "Dema ku daneyên welatekî kontrolên astekê derbas bikin û nimûneyek bi destan were kontrolkirin, ew welat wê astê distîne. Her ast li ser astên li jêr xwe ava dibe.",
+  "downloads_watermark": "Guhertina dawî ya tê de",
+  "downloads_table_results": "Hemû jimartinên dengan. Di komeke encaman de, ji bo her vebijarkê, yekeya raporkirinê, pîvanê û awayê dengdanê rêzek heye.",
+  "downloads_table_result_set": "Tabloya encamên pêşbaziyekê di qonaxeke diyar de, wek pêşîn an pejirandî, bi çavkaniya wê.",
+  "downloads_table_outcome": "Ya ku saziya fermî ji bo her vebijarkê an berendamî ragihandiye, wek hilbijartî, derxistî, pejirandî an kursiyên bidestxistî.",
+  "downloads_table_value_locator": "Rûpel û cihê di belgeya skenkirî de ku her hejmara dîjîtalkirî jê hatiye xwendin.",
+  "downloads_table_measure": "Kodên ku nîşan didin hejmarek çi dijmêre, wek deng, hilbijêrên tomarkirî an pusulayên vala.",
+  "downloads_table_channel": "Kodên ku nîşan didin deng çawa hatine dayîn, wek roja hilbijartinê, pêşwext an bi postê.",
+  "downloads_table_election": "Demeke ku deng tê de tên dayîn, bi dîroka wê û yekeya siyasî ya ku wê li dar dixe.",
+  "downloads_table_contest": "Biryareke yekane di hilbijartinê de: wezîfeyek, komeke kursiyan an pirseke dengdanê.",
+  "downloads_table_contest_option": "Rêzek li ser pusulayê: berendamek, lîsteyeke partiyê an bersiva pirsekê.",
+  "downloads_table_candidacy": "Cihê kesekî di rêzeke pusulayê de, bi cihê wî yê di lîsteyê de û ka wezîfedarê heyî ye an na.",
+  "downloads_table_candidacy_nomination": "Destnîşankirina berendamekî ji aliyê partiyekê ve, di nav de berendamên hevpar ên çend partiyan jî.",
+  "downloads_table_ballot_question": "Pirseke referandumê an pêşniyareke gelêrî, bi cureyê wê.",
+  "downloads_table_ballot_question_text": "Nivîsa pirsa dengdanê bi her zimanê ku pê hatiye çapkirin.",
+  "downloads_table_electoral_system": "Rêgezên ku encama pêşbaziyekê diyar kir: formula, bendav û mezinahiya herêmê.",
+  "downloads_table_body": "Meclîsek, wek parlamento an encûmen.",
+  "downloads_table_body_size": "Mezinahiya fermî ya meclîsekê li gorî demê.",
+  "downloads_table_office": "Wezîfeyeke hilbijartî, wek serokkomar, şaredar an parêzgar.",
+  "downloads_table_seat": "Kursiyek di meclîsekê an di wezîfeyekê de.",
+  "downloads_table_tenure": "Heyamek di wezîfeyekê an meclîsekê de, bi dîroka destpêk û dawiyê.",
+  "downloads_table_person": "Berendamek an wezîfedarek, tenê bi agahiyên ku çavkaniyan weşandine.",
+  "downloads_table_person_party_membership": "Endametiya kesekî di partiyekê de li gorî demê.",
+  "downloads_table_party": "Partiyeke siyasî.",
+  "downloads_table_party_affiliation": "Endametiya partiyekê di komeke berfirehtir de, wek partiyeke Ewropî.",
+  "downloads_table_party_color": "Rengên ku partiyek bi kar tîne, bi çavkaniyên wan.",
+  "downloads_table_party_founding": "Partiyek kengî û çawa hatiye damezrandin.",
+  "downloads_table_party_relation": "Partî çawa ji hev çêbûne: bi parçebûn, yekbûn û navên nû.",
+  "downloads_table_alliance": "Hevpeymaniyeke hilbijartinê an lîsteyeke hevpar.",
+  "downloads_table_alliance_member": "Partiyên di hevpeymaniyekê de.",
+  "downloads_table_geometry": "Şeklên sînoran bi forma GeoParquet. Ji bo her cihî û dîroka sînoran yek heye.",
+  "downloads_table_polity": "Hikûmetek an saziyek ku hilbijartinan li dar dixe, ji welatan bigire heta herêmên dibistanan.",
+  "downloads_table_polity_parent": "Kîjan yekeya siyasî di nav kîjanê de ye.",
+  "downloads_table_polity_relation": "Girêdanên din ên di navbera yekeyên siyasî de, wek yekeyên paşê û yên berê.",
+  "downloads_table_scheme": "Komeke cihan, wek navçe an beşên dengdanê.",
+  "downloads_table_boundary_set": "Komeke cihan û sînorên wan li gorî dîrokekê.",
+  "downloads_table_area": "Cihê ku encamên wî tên ragihandin: herêm, şaredarî, herêma dengdanê an cihekî din.",
+  "downloads_table_area_code": "Kodên fermî yên cihan, wek kodên serjimariyê an yên komîsyona hilbijartinê.",
+  "downloads_table_area_parent": "Kîjan cih di nav kîjan cihî de ye.",
+  "downloads_table_area_event": "Kengî sînorên cihekî guherîn, an kengî cih bûn yek an jî ji hev qetiyan.",
+  "downloads_table_area_figure": "Hejmarên cihekî bi dîroka wan, wek nifûsa wî.",
+  "downloads_table_reporting_unit": "Cihê ku deng lê hatin jimartin û ragihandin.",
+  "downloads_table_reporting_unit_area": "Cihên ku her yekeya raporkirinê girêdayî wan e.",
+  "downloads_table_source": "Hemû çavkaniyên arşîvê, bi weşanger, navnîşan û lîsansa wan.",
+  "downloads_table_citation": "Kîjan çavkanî piştgiriya kîjan tomarê dike.",
+  "downloads_table_changeset": "Her komeya guhertinan a di arşîvê de, bi bernameya ku ew çêkiriye û dema weşana wê.",
+  "downloads_table_entity": "Nasname û cureyê hevpar ê her tomarê di hemû tabloyan de.",
+  "downloads_table_name": "Navên tomaran bi hemû ziman û alfabeyan. Heke navek guheriye, dîroka guhertinê jî heye.",
+  "downloads_table_external_id": "Nasnameyên di pergalên din de, wek Wikidata.",
+  "downloads_table_census_tier": "Astên rêveberiyê yên her yekeya siyasî.",
+  "downloads_table_census_tier_count": "Hejmara rêveberiyên her astê.",
+  "downloads_table_census_class": "Cureyên hilbijartinê yên ku her yekeya siyasî li dar dixe.",
+  "downloads_table_census_match": "Her pêşbazî ji kîjan cureyê hilbijartinê ye.",
+  "downloads_table_census_date": "Dîrokên hilbijartinan ên ku ji bo her cureyî di arşîvê de tên hêvîkirin.",
+  "downloads_table_census_world": "Gelo her welat hilbijartinên xwe li dar dixe, hilbijartinên wî di nav welatekî din de ne, an qet hilbijartin tune ne.",
   "settings_account_title": "Hesab",
   "settings_account_lede": "Navnîşana e-nameya xwe an şîfreya xwe biguhere, an hesabê xwe jê bibe.",
   "settings_cancel": "Betal bike",

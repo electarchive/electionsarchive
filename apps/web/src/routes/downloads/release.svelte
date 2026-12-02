@@ -1,14 +1,18 @@
 <script lang="ts">
   import CopyIcon from "@lucide/svelte/icons/copy";
   import { toast } from "svelte-sonner";
+  import { SvelteSet } from "svelte/reactivity";
   import type { Release, ReleaseRow } from "#lib/server/downloads.js";
   import { copy } from "#lib/clipboard.js";
   import CiteBody from "#lib/components/cite-body.svelte";
   import ShareImage from "#lib/components/share-image.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
+  import { Segmented } from "#lib/components/ui/segmented/index.js";
   import {
     bytes,
+    changeLabel,
     channelLabel,
+    compact,
     contestLabel,
     countryName,
     dataset,
@@ -19,21 +23,26 @@
     measureLabel,
     questionLabel,
     quickstart,
-    SHARED_FILES,
+    sectionLabel,
     sharedLabel,
     sizes,
     span,
     stageLabel,
     tag,
+    tierLabel,
+    tierNote,
     TOTAL_ORDER,
     totalLabel,
   } from "#lib/downloads.js";
   import { count, date } from "#lib/format.js";
   import { m } from "#lib/paraglide/messages.js";
-  import { moment } from "#lib/site.js";
+  import { moment, REPOSITORY } from "#lib/site.js";
+  import { cn } from "#lib/utils.js";
+  import Builder from "./builder.svelte";
   import Changes from "./changes.svelte";
   import Countries from "./countries.svelte";
-  import Files from "./files.svelte";
+  import Gaps from "./gaps.svelte";
+  import Tables from "./tables.svelte";
 
   const {
     origin,
@@ -52,7 +61,7 @@
   );
   const canonical = $derived(`${origin}${path}`);
   const title = $derived(
-    isIndex || release == null
+    release == null
       ? m.downloads_title()
       : m.downloads_release_title({ version: release.calver }),
   );
@@ -70,8 +79,8 @@
       : JSON.stringify(
           dataset({ origin, url: canonical, release, isSeries: isIndex }),
         )
-          .replaceAll("<", String.raw`<`)
-          .replaceAll("&", String.raw`&`),
+          .replaceAll("<", String.raw`\u003c`)
+          .replaceAll("&", String.raw`\u0026`),
   );
   const totals = $derived(
     summary == null
@@ -87,8 +96,47 @@
           ];
         }),
   );
-  const lead = $derived(totals.find((total) => total.key === "results"));
-  const rest = $derived(totals.filter((total) => total.key !== "results"));
+  const overview = $derived(
+    (
+      [
+        ["results", ["results", "result_sets", "reporting_units"]],
+        ["elections", ["elections", "contests", "candidacies", "tenures"]],
+        ["people", ["people", "parties"]],
+        ["geography", ["polities", "shapes"]],
+        ["provenance", ["sources", "changesets"]],
+      ] as const
+    ).flatMap(([section, keys]) => {
+      const rows = keys.flatMap((key) =>
+        totals.filter((total) => total.key === key),
+      );
+      return rows.length === 0 ? [] : [{ section, rows }];
+    }),
+  );
+  const strip = $derived.by(() => {
+    const rows = (summary?.countries ?? [])
+      .filter((country) => country.results > 0)
+      .toSorted((a, b) => b.results - a.results);
+    let all = 0;
+    for (const row of rows) {
+      all += row.results;
+    }
+    const shown = rows.slice(0, 9);
+    let rest = all;
+    for (const row of shown) {
+      rest -= row.results;
+    }
+    return {
+      all,
+      others: rows.length - shown.length,
+      rest,
+      rows: shown.map((row) => ({
+        code: row.code,
+        label: countryName(row.code, row.name),
+        results: row.results,
+        share: all === 0 ? 0 : row.results / all,
+      })),
+    };
+  });
   const breakdowns = $derived(
     summary == null
       ? []
@@ -166,6 +214,7 @@
       {
         code: string;
         label: string;
+        total: number;
         rows: NonNullable<typeof summary>["shapes"];
       }
     >();
@@ -174,9 +223,11 @@
       const entry = byCountry.get(code) ?? {
         code,
         label: countryName(code),
+        total: 0,
         rows: [],
       };
       entry.rows.push(shape);
+      entry.total += shape.shapes;
       byCountry.set(code, entry);
     }
     return [...byCountry.values()]
@@ -186,29 +237,57 @@
       }))
       .toSorted((a, b) => a.label.localeCompare(b.label));
   });
+  const tierCounts = $derived.by(() => {
+    const found = new Map<number, number>();
+    const listed = new Set(
+      (summary?.countries ?? []).map((country) => country.code),
+    );
+    for (const polity of release?.polities ?? []) {
+      if (listed.has(polity.code.toUpperCase())) {
+        found.set(polity.tier, (found.get(polity.tier) ?? 0) + 1);
+      }
+    }
+    return [...found]
+      .map(([tier, value]) => ({ tier, value }))
+      .toSorted((a, b) => b.tier - a.tier);
+  });
   const bundles = $derived(release == null ? null : sizes(release.files));
   const steps = $derived(release == null ? [] : quickstart(release.calver));
   const sample = $derived(
     release?.files.find((file) => file.file.endsWith(".parquet"))?.file ??
       "manifest.json",
   );
+  const pipelines = $derived(
+    (release?.manifestChanges?.pipelines ?? []).toSorted(
+      (a, b) => b.result_sets - a.result_sets || b.changesets - a.changesets,
+    ),
+  );
   const sections = $derived(
     [
-      { id: "contents", label: m.downloads_contents(), isShown: lead != null },
+      {
+        id: "overview",
+        label: m.downloads_overview(),
+        isShown: totals.length > 0,
+      },
+      { id: "build", label: m.downloads_build_title(), isShown: true },
       {
         id: "countries",
         label: m.downloads_countries(),
         isShown: (summary?.countries.length ?? 0) > 0,
       },
       {
-        id: "breakdown",
-        label: m.downloads_breakdown(),
-        isShown: breakdowns.length > 0,
+        id: "levels",
+        label: m.downloads_levels_title(),
+        isShown: breakdowns.length > 0 || shapes.length > 0,
       },
-      { id: "shapes", label: m.downloads_shapes(), isShown: shapes.length > 0 },
+      { id: "tables", label: m.downloads_dictionary(), isShown: true },
+      {
+        id: "gaps",
+        label: m.downloads_gaps(),
+        isShown: (release?.gaps?.rows ?? 0) > 0,
+      },
       { id: "changes", label: m.downloads_changes(), isShown: true },
-      { id: "files", label: m.downloads_files(), isShown: true },
-      { id: "quickstart", label: m.downloads_quickstart(), isShown: true },
+      { id: "use", label: m.downloads_quickstart(), isShown: true },
       { id: "licenses", label: m.downloads_licenses(), isShown: true },
       { id: "cite", label: m.downloads_cite(), isShown: true },
       {
@@ -219,11 +298,31 @@
     ].filter((section) => section.isShown),
   );
 
+  const chosen = new SvelteSet<string>();
+  let language = $state<"duckdb" | "python" | "r">("duckdb");
+
+  const snippets = $derived({
+    python: `import duckdb\n\ncon = duckdb.connect()\ncon.execute(open("electionsarchive.sql").read())\ncon.sql("""\n  select r.measure, sum(r.value) as total\n  from results r\n  group by all\n  order by total desc\n""").show()`,
+    r: `library(duckdb)\n\ncon <- dbConnect(duckdb())\ndbExecute(con, paste(readLines("electionsarchive.sql"), collapse = "\\n"))\ndbGetQuery(con, "select measure, count(*) from results group by all")`,
+  });
+
   const signed = (value: number) =>
     `${value > 0 ? "+" : "−"}${count(Math.abs(value))}`;
 
   function copyText(text: string) {
     void copy(text).then(() => toast.success(m.downloads_copied()));
+  }
+
+  function pickCountry(code: string) {
+    chosen.clear();
+    chosen.add(code);
+    document
+      .getElementById("build")
+      ?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
   }
 
   function top(rows: Array<{ key: string; label: string; value: number }>) {
@@ -267,7 +366,9 @@
 />
 
 {#snippet code(text: string, label: string)}
-  <div class="grid field grid-cols-[minmax(0,1fr)_auto] items-start">
+  <div
+    class="grid grid-cols-[minmax(0,1fr)_auto] items-start rounded-sm border border-border bg-secondary"
+  >
     <pre
       class="overflow-x-auto px-3 py-2.5 font-figures text-[0.8125rem] leading-relaxed">{text}</pre>
     <Button
@@ -294,72 +395,233 @@
   {/if}
 {/snippet}
 
-<main class="mx-auto grid gap-10 px-4 pbs-6 pbe-24 max-inline-6xl max-sm:px-3">
-  <header class="grid gap-5 border-be-2 border-foreground pbe-6">
-    <div class="grid gap-3 max-inline-[68ch]">
-      <h1 class="title">{title}</h1>
-      <p class="text-[1.0625rem] text-pretty">
-        {release == null ? m.downloads_lede() : description}
-      </p>
-    </div>
-    {#if release != null}
-      <dl
-        class="flex flex-wrap gap-x-8 gap-y-3 text-sm [&_dd]:font-figures [&_dd]:tabular-nums [&_dt]:text-[0.75rem] [&_dt]:text-muted-foreground"
+{#snippet heading(id: string, text: string, lede: string | null)}
+  <div class="grid gap-2">
+    <h2 id="{id}-title" class="heading">{text}</h2>
+    {#if lede != null}
+      <p
+        class="font-serif text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground max-inline-[64ch]"
       >
-        <div class="grid">
-          <dt>{m.downloads_version()}</dt>
-          <dd class="font-semibold">{release.calver}</dd>
-        </div>
-        <div class="grid">
-          <dt>{m.downloads_published_label()}</dt>
-          <dd>{date(release.created_at.slice(0, 10))}</dd>
-        </div>
-        <div class="grid">
-          <dt>{m.downloads_as_of_label()}</dt>
-          <dd>{moment(release.upto)}</dd>
-        </div>
-        <div class="grid">
-          <dt>{m.downloads_size_label()}</dt>
-          <dd>
-            {bytes(release.bytes)}
-            <span class="text-muted-foreground"
-              >{m.downloads_file_count({ count: release.files.length })}</span
+        {lede}
+      </p>
+    {/if}
+  </div>
+{/snippet}
+
+<main class="mx-auto grid gap-10 px-4 pbs-6 pbe-24 max-inline-6xl max-sm:px-3">
+  <header class="grid gap-8 border-be-2 border-foreground pbe-8">
+    <div
+      class="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+    >
+      <div class="grid content-start gap-4">
+        {#if release != null}
+          <p class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+            <span
+              class={cn("rounded-[2px] px-1.5 py-0.5 font-semibold", {
+                "bg-marker text-[#15171a]": release.build.kind === "rc",
+                "bg-foreground text-background": release.build.kind !== "rc",
+              })}
+              >{release.build.kind === "rc"
+                ? m.downloads_kind_rc()
+                : m.downloads_kind_stable()}</span
             >
-          </dd>
-        </div>
-        {#if release.doi != null}
-          <div class="grid">
-            <dt>DOI</dt>
-            <dd>
+            {#if release.isLatest}
+              <span class="text-muted-foreground"
+                >{m.downloads_latest_badge()}</span
+              >
+            {/if}
+          </p>
+        {/if}
+        <h1 class="title max-inline-[18ch]">{title}</h1>
+        <p class="font-serif text-lg/relaxed text-pretty max-inline-[60ch]">
+          {description}
+        </p>
+        {#if release != null}
+          <div class="grid gap-3 pbs-1">
+            <div class="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
+              <Button href="#build">{m.downloads_get()}</Button>
+              <Button
+                variant="outline"
+                href={tag(release.calver)}
+                rel="external">{m.downloads_github()}</Button
+              >
+            </div>
+            <p class="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
               <a
-                href="https://doi.org/{release.doi}"
-                rel="external"
+                href="{path}.md"
+                data-sveltekit-reload
                 class="underline decoration-border underline-offset-4 hover:decoration-foreground"
-                >{release.doi}</a
+                >{m.downloads_markdown()}</a
+              >
+              <a
+                href="{path}.json"
+                data-sveltekit-reload
+                class="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                >JSON</a
+              >
+            </p>
+          </div>
+          {#if !release.isLatest}
+            <p class="border-s-[3px] border-marker ps-3 text-sm text-pretty">
+              {m.downloads_not_latest({ version: release.latest })}
+              <a
+                href="/downloads/{release.latest}"
+                class="font-semibold underline underline-offset-4"
+                >{m.downloads_not_latest_link({ version: release.latest })}</a
+              >
+            </p>
+          {/if}
+        {/if}
+      </div>
+
+      {#if release != null}
+        <dl
+          class="grid content-start gap-x-6 text-[0.8125rem] max-lg:sm:grid-cols-2 [&_dd]:truncate [&_dd]:font-figures [&_dd]:tabular-nums [&_dd]:min-inline-0 [&_dt]:text-muted-foreground [&>div]:grid [&>div]:grid-cols-[7.5rem_minmax(0,1fr)] [&>div]:gap-x-3 [&>div]:border-be [&>div]:py-1.5"
+        >
+          <div>
+            <dt>{m.downloads_version()}</dt>
+            <dd class="font-semibold">{release.calver}</dd>
+          </div>
+          <div>
+            <dt>{m.downloads_published_label()}</dt>
+            <dd>{date(release.created_at.slice(0, 10))}</dd>
+          </div>
+          <div>
+            <dt>{m.downloads_as_of_label()}</dt>
+            <dd>{moment(release.upto)}</dd>
+          </div>
+          <div>
+            <dt>{m.downloads_size_label()}</dt>
+            <dd>
+              {bytes(release.bytes)}
+              <span class="text-muted-foreground"
+                >{m.downloads_file_count({ count: release.files.length })}</span
               >
             </dd>
           </div>
-        {/if}
-      </dl>
-      <div class="flex flex-wrap gap-2">
-        <Button href="#quickstart">{m.downloads_get()}</Button>
-        <Button variant="outline" href={tag(release.calver)} rel="external"
-          >{m.downloads_github()}</Button
-        >
-        <Button variant="ghost" href="{path}.md" data-sveltekit-reload
-          >{m.downloads_markdown()}</Button
-        >
-      </div>
-      {#if !release.isLatest}
-        <p class="border-s-[3px] border-marker ps-3 text-sm text-pretty">
-          {m.downloads_not_latest({ version: release.latest })}
-          <a
-            href="/downloads/{release.latest}"
-            class="font-semibold underline underline-offset-4"
-            >{m.downloads_not_latest_link({ version: release.latest })}</a
-          >
-        </p>
+          {#if previous != null}
+            <div>
+              <dt>{m.downloads_previous()}</dt>
+              <dd>
+                <a
+                  href="/downloads/{previous.calver}"
+                  class="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  >{previous.calver}</a
+                >
+              </dd>
+            </div>
+          {/if}
+          {#if release.build.format != null}
+            <div>
+              <dt>{m.downloads_format_version()}</dt>
+              <dd>{release.build.format}</dd>
+            </div>
+          {/if}
+          {#if release.build.commit != null}
+            <div>
+              <dt>{m.downloads_commit()}</dt>
+              <dd>
+                <a
+                  href="{REPOSITORY}/commit/{release.build.commit}"
+                  rel="external"
+                  class="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  >{release.build.commit.slice(0, 10)}</a
+                >
+              </dd>
+            </div>
+          {/if}
+          {#if release.build.watermark != null}
+            <div>
+              <dt>{m.downloads_watermark()}</dt>
+              <dd class="truncate" title={release.build.watermark}>
+                {release.build.watermark.slice(0, 13)}
+              </dd>
+            </div>
+          {/if}
+          {#if release.doi != null}
+            <div>
+              <dt>DOI</dt>
+              <dd>
+                <a
+                  href="https://doi.org/{release.doi}"
+                  rel="external"
+                  class="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  >{release.doi}</a
+                >
+              </dd>
+            </div>
+          {/if}
+        </dl>
       {/if}
+    </div>
+
+    {#if strip.rows.length > 0}
+      <figure class="grid gap-2">
+        <figcaption
+          class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[0.8125rem]"
+        >
+          <span class="font-semibold"
+            >{m.downloads_strip_title({ count: count(strip.all) })}</span
+          >
+          <span class="text-muted-foreground">{m.downloads_strip_hint()}</span>
+        </figcaption>
+        <ul
+          class="flex overflow-hidden rounded-[2px] block-12 max-sm:block-10"
+          aria-label={m.downloads_strip_title({ count: count(strip.all) })}
+        >
+          {#each strip.rows as row, index (row.code)}
+            <li
+              class="grid min-inline-0"
+              style:flex-grow={row.share}
+              style:flex-basis="0"
+            >
+              <button
+                type="button"
+                class={cn(
+                  "group relative grid items-end overflow-hidden border-e border-background px-1.5 pbe-1 text-start text-[0.75rem] leading-none text-background transition-[filter] min-inline-0 hover:brightness-125 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-marker motion-reduce:transition-none",
+                  {
+                    "bg-foreground": index % 2 === 0,
+                    "bg-foreground/85": index % 2 === 1,
+                  },
+                )}
+                title="{row.label}: {count(row.results)}"
+                aria-label={m.downloads_strip_pick({
+                  country: row.label,
+                  count: count(row.results),
+                })}
+                onclick={() => pickCountry(row.code)}
+              >
+                {#if row.share > 0.045}
+                  <span
+                    class={cn("grid gap-0.5 min-inline-0", {
+                      "max-sm:hidden": row.share < 0.12,
+                    })}
+                  >
+                    <span class="truncate font-semibold">{row.label}</span>
+                    <span class="truncate font-figures tabular-nums opacity-75"
+                      >{compact(row.results)}</span
+                    >
+                  </span>
+                {/if}
+              </button>
+            </li>
+          {/each}
+          {#if strip.rest > 0}
+            <li
+              class="grid place-items-end bg-border px-1.5 pbe-1 text-[0.75rem] leading-none text-muted-foreground"
+              style:flex-grow={strip.rest / strip.all}
+              style:flex-basis="0"
+              title={m.downloads_strip_rest({ count: strip.others })}
+            >
+              {#if strip.rest / strip.all > 0.06}
+                <span class="truncate"
+                  >{m.downloads_strip_rest({ count: strip.others })}</span
+                >
+              {/if}
+            </li>
+          {/if}
+        </ul>
+      </figure>
     {/if}
   </header>
 
@@ -383,12 +645,14 @@
       </p>
     </section>
   {:else}
-    <div class="grid gap-x-12 gap-y-10 lg:grid-cols-[10rem_minmax(0,1fr)]">
+    <div class="grid gap-x-12 gap-y-6 lg:grid-cols-[10.5rem_minmax(0,1fr)]">
       <nav
         aria-label={m.downloads_contents_nav()}
-        class="lg:sticky lg:inset-bs-6 lg:self-start max-lg:hidden"
+        class="z-20 -mx-4 overflow-x-auto border-be bg-background/95 px-4 backdrop-blur-sm lg:sticky lg:inset-bs-6 lg:mx-0 lg:self-start lg:overflow-visible lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none max-sm:-mx-3 max-sm:px-3 max-lg:sticky max-lg:inset-bs-0"
       >
-        <ol class="grid gap-1 text-[0.8125rem]">
+        <ol
+          class="flex gap-4 py-2 text-[0.8125rem] whitespace-nowrap lg:grid lg:gap-1 lg:py-0 lg:whitespace-normal"
+        >
           {#each sections as section (section.id)}
             <li>
               <a
@@ -401,214 +665,328 @@
         </ol>
       </nav>
 
-      <div class="grid gap-14 min-inline-0">
-        {#if lead != null}
+      <div class="grid gap-16 min-inline-0">
+        {#if totals.length > 0}
           <section
-            id="contents"
-            class="grid scroll-mbs-6 gap-4"
-            aria-labelledby="contents-title"
+            id="overview"
+            class="grid scroll-mbs-16 gap-5"
+            aria-labelledby="overview-title"
           >
-            <div class="flex flex-wrap items-baseline justify-between gap-x-6">
-              <h2 id="contents-title" class="heading">
-                {m.downloads_contents()}
-              </h2>
-              {#if previous != null}
-                <p
-                  aria-hidden="true"
-                  class="text-[0.75rem] text-muted-foreground"
-                >
-                  <span class="font-figures">+/−</span>
-                  {m.downloads_delta_title({ version: previous.calver })}
+            <div
+              class="flex flex-wrap items-end justify-between gap-x-6 gap-y-1"
+            >
+              {@render heading("overview", m.downloads_overview(), null)}
+              {#if summary?.span.first != null && summary.span.last != null}
+                <p class="text-[0.8125rem] text-muted-foreground">
+                  {m.downloads_span_line({
+                    first: summary.span.first.slice(0, 4),
+                    last: summary.span.last.slice(0, 4),
+                  })}
+                  {#if previous != null}
+                    <span class="font-figures">+/−</span>
+                    {m.downloads_delta_title({ version: previous.calver })}
+                  {/if}
                 </p>
               {/if}
             </div>
             <div
-              class="grid gap-x-10 gap-y-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+              class="grid grid-cols-2 gap-x-6 border-bs-2 border-foreground sm:grid-cols-3 lg:grid-cols-5"
             >
-              <div class="grid content-start gap-1">
-                <p
-                  class="font-figures text-[clamp(2.5rem,1.6rem+3vw,4rem)] leading-none font-[780] tracking-[-0.03em] tabular-nums"
+              {#each overview as group (group.section)}
+                <section
+                  class="grid content-start gap-0 pbs-3"
+                  aria-labelledby="overview-{group.section}"
                 >
-                  {count(lead.value)}
-                </p>
-                <p class="text-[0.9375rem]">
-                  {m.downloads_lead_label()}
-                  {#if summary?.span.first != null && summary.span.last != null}
-                    <span class="text-muted-foreground"
-                      >{m.downloads_lead_span({
-                        first: summary.span.first.slice(0, 4),
-                        last: summary.span.last.slice(0, 4),
-                      })}</span
-                    >
-                  {/if}
-                </p>
-                {@render delta(lead.delta)}
-              </div>
-              <dl class="grid border-bs text-sm sm:grid-cols-2 sm:gap-x-8">
-                {#each rest as total (total.key)}
-                  <div
-                    class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-be py-1.5"
+                  <h3
+                    id="overview-{group.section}"
+                    class="pbe-1 text-[0.8125rem] font-semibold"
                   >
-                    <dt>{totalLabel(total.key)}</dt>
-                    <dd class="grid justify-items-end">
-                      <span class="font-figures font-semibold tabular-nums"
-                        >{count(total.value)}</span
-                      >
-                      {@render delta(total.delta)}
-                    </dd>
-                  </div>
-                {/each}
-              </dl>
+                    {sectionLabel(group.section)}
+                  </h3>
+                  <dl class="grid">
+                    {#each group.rows as total (total.key)}
+                      <div class="grid content-start border-be py-2">
+                        <dt class="text-[0.75rem] text-muted-foreground">
+                          {totalLabel(total.key)}
+                        </dt>
+                        <dd
+                          class="font-figures text-[1.375rem] leading-tight font-[760] tracking-[-0.015em] tabular-nums"
+                        >
+                          {count(total.value)}
+                        </dd>
+                        <dd>{@render delta(total.delta)}</dd>
+                      </div>
+                    {/each}
+                  </dl>
+                </section>
+              {/each}
             </div>
+            {#if tierCounts.length > 0}
+              <div class="grid gap-2 pbs-2">
+                <h3 class="text-[0.9375rem] font-semibold">
+                  {m.downloads_tiers_title()}
+                </h3>
+                <p
+                  class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-[64ch]"
+                >
+                  {m.downloads_tiers_lede()}
+                </p>
+                <dl class="grid border-bs text-[0.8125rem]">
+                  {#each tierCounts as row (row.tier)}
+                    <div
+                      class="grid grid-cols-[2.5rem_minmax(0,10rem)_minmax(0,1fr)_3rem] items-baseline gap-x-3 border-be py-1.5 max-sm:grid-cols-[2.5rem_minmax(0,1fr)_3rem]"
+                    >
+                      <dt class="contents">
+                        <span class="font-figures font-semibold"
+                          >{row.tier < 0 ? "–" : `T${String(row.tier)}`}</span
+                        >
+                        <span class="font-semibold">{tierLabel(row.tier)}</span>
+                      </dt>
+                      <dd
+                        class="text-pretty text-muted-foreground max-sm:col-span-full max-sm:col-start-2 max-sm:row-start-2"
+                      >
+                        {tierNote(row.tier)}
+                      </dd>
+                      <dd
+                        class="text-end font-figures tabular-nums max-sm:col-start-3 max-sm:row-start-1"
+                      >
+                        {count(row.value)}
+                      </dd>
+                    </div>
+                  {/each}
+                </dl>
+              </div>
+            {/if}
           </section>
         {/if}
+
+        <section
+          id="build"
+          class="grid scroll-mbs-16 gap-5"
+          aria-labelledby="build-title"
+        >
+          {@render heading(
+            "build",
+            m.downloads_build_title(),
+            m.downloads_build_lede(),
+          )}
+          {#key release.calver}
+            <Builder
+              {origin}
+              calver={release.calver}
+              files={release.files}
+              shared={release.shared}
+              bundles={release.bundles}
+              countries={chosen}
+            />
+          {/key}
+        </section>
 
         {#if summary != null && summary.countries.length > 0}
           <section
             id="countries"
-            class="grid scroll-mbs-6 gap-4"
+            class="grid scroll-mbs-16 gap-5"
             aria-labelledby="countries-title"
           >
-            <h2 id="countries-title" class="heading">
-              {m.downloads_countries()}
-            </h2>
-            <Countries countries={summary.countries} {end} />
+            {@render heading(
+              "countries",
+              m.downloads_countries(),
+              m.downloads_countries_lede(),
+            )}
+            <Countries
+              countries={summary.countries}
+              polities={release.polities}
+              gaps={release.gaps?.polities ?? {}}
+              {end}
+              onDownload={pickCountry}
+            />
           </section>
         {/if}
 
-        {#if breakdowns.length > 0}
+        {#if breakdowns.length > 0 || shapes.length > 0}
           <section
-            id="breakdown"
-            class="grid scroll-mbs-6 gap-4"
-            aria-labelledby="breakdown-title"
+            id="levels"
+            class="grid scroll-mbs-16 gap-8"
+            aria-labelledby="levels-title"
           >
-            <h2 id="breakdown-title" class="heading">
-              {m.downloads_breakdown()}
-            </h2>
-            <div class="grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
-              {#each breakdowns as panel (panel.key)}
-                {const rows = $derived(top(panel.rows))}
-                {const most = $derived(
-                  Math.max(1, ...rows.map((row) => row.value)),
-                )}
-                <div class="grid content-start gap-2">
-                  <h3 class="text-[0.8125rem] font-semibold">{panel.title}</h3>
-                  <ul class="grid border-bs text-[0.8125rem]">
-                    {#each rows as row (row.key)}
-                      <li
-                        class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-be py-1.5"
-                      >
-                        <span
-                          class="truncate"
-                          class:text-muted-foreground={row.key === "__other"}
-                          >{row.label}</span
+            {@render heading(
+              "levels",
+              m.downloads_levels_title(),
+              m.downloads_levels_lede(),
+            )}
+            {#if breakdowns.length > 0}
+              <div class="grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
+                {#each breakdowns as panel (panel.key)}
+                  {const rows = $derived(top(panel.rows))}
+                  {const most = $derived(
+                    Math.max(1, ...rows.map((row) => row.value)),
+                  )}
+                  <div class="grid content-start gap-2">
+                    <h3 class="text-[0.8125rem] font-semibold">
+                      {panel.title}
+                    </h3>
+                    <ul class="grid border-bs text-[0.8125rem]">
+                      {#each rows as row (row.key)}
+                        <li
+                          class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-be py-1.5"
                         >
-                        <span class="font-figures tabular-nums"
-                          >{count(row.value)}</span
-                        >
-                        <span
-                          aria-hidden="true"
-                          class="col-span-full rounded-e-[1px] block-1"
-                          class:bg-foreground={row.key !== "__other"}
-                          class:bg-muted-foreground={row.key === "__other"}
-                          style:inline-size="{Math.max(
-                            0.5,
-                            (row.value / most) * 100,
-                          )}%"
-                        ></span>
-                      </li>
-                    {/each}
-                  </ul>
-                </div>
-              {/each}
-            </div>
-          </section>
-        {/if}
-
-        {#if shapes.length > 0}
-          <section
-            id="shapes"
-            class="grid scroll-mbs-6 gap-4"
-            aria-labelledby="shapes-title"
-          >
-            <h2 id="shapes-title" class="heading">{m.downloads_shapes()}</h2>
-            <p
-              class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
-            >
-              {m.downloads_shapes_lede()}
-            </p>
-            <div class="overflow-x-auto">
-              <table class="text-sm inline-full min-inline-lg">
-                <thead>
-                  <tr
-                    class="border-be-2 border-foreground text-[0.75rem] text-muted-foreground"
-                  >
-                    <th scope="col" class="pbe-1.5 text-start font-semibold"
-                      >{m.downloads_col_boundaries()}</th
-                    >
-                    <th scope="col" class="pbe-1.5 text-end font-semibold"
-                      >{m.downloads_col_shapes()}</th
-                    >
-                    <th scope="col" class="pbe-1.5 text-end font-semibold"
-                      >{m.downloads_col_areas()}</th
-                    >
-                    <th scope="col" class="pbe-1.5 text-end font-semibold"
-                      >{m.downloads_col_years()}</th
-                    >
-                  </tr>
-                </thead>
-                {#each shapes as group (group.code)}
-                  <tbody>
-                    <tr>
-                      <th
-                        scope="rowgroup"
-                        colspan="4"
-                        class="pbs-3 pbe-1 text-start font-semibold"
-                        >{group.label}</th
-                      >
-                    </tr>
-                    {#each group.rows as shape, index (`${shape.scheme}|${index}`)}
-                      <tr class="border-be">
-                        <th
-                          scope="row"
-                          class="py-1.5 ps-3 text-start font-normal"
-                        >
-                          {shape.noun ?? shape.scheme}
                           <span
-                            class="ms-1.5 font-figures text-[0.75rem] text-muted-foreground"
-                            >{shape.scheme}</span
+                            class="truncate"
+                            class:text-muted-foreground={row.key === "__other"}
+                            >{row.label}</span
                           >
-                        </th>
-                        <td class="py-1.5 text-end font-figures tabular-nums"
-                          >{count(shape.shapes)}</td
-                        >
-                        <td
-                          class="py-1.5 text-end font-figures text-muted-foreground tabular-nums"
-                          >{count(shape.areas)}</td
-                        >
-                        <td
-                          class="py-1.5 text-end font-figures text-muted-foreground tabular-nums"
-                          >{span(shape.first, shape.last)}</td
-                        >
-                      </tr>
-                    {/each}
-                  </tbody>
+                          <span class="font-figures tabular-nums"
+                            >{count(row.value)}</span
+                          >
+                          <span
+                            aria-hidden="true"
+                            class={cn("col-span-full rounded-e-[1px] block-1", {
+                              "bg-foreground": row.key !== "__other",
+                              "bg-muted-foreground": row.key === "__other",
+                            })}
+                            style:inline-size="{Math.max(
+                              0.5,
+                              (row.value / most) * 100,
+                            )}%"
+                          ></span>
+                        </li>
+                      {/each}
+                    </ul>
+                  </div>
                 {/each}
-              </table>
-            </div>
+              </div>
+            {/if}
+            {#if shapes.length > 0}
+              <div class="grid gap-2">
+                <h3 class="text-[0.9375rem] font-semibold">
+                  {m.downloads_shapes()}
+                </h3>
+                <p
+                  class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-[64ch]"
+                >
+                  {m.downloads_shapes_lede()}
+                </p>
+                <div class="grid border-bs-2 border-foreground">
+                  {#each shapes as group (group.code)}
+                    <details class="group border-be">
+                      <summary
+                        class="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-4 py-1.5 text-sm hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+                      >
+                        <span class="truncate font-semibold">{group.label}</span
+                        >
+                        <span
+                          class="font-figures text-[0.8125rem] text-muted-foreground tabular-nums"
+                          >{m.downloads_shape_sets({
+                            count: group.rows.length,
+                          })}</span
+                        >
+                        <span class="text-end font-figures tabular-nums"
+                          >{count(group.total)}</span
+                        >
+                      </summary>
+                      <div class="overflow-x-auto pbe-2">
+                        <table
+                          class="text-[0.8125rem] inline-full min-inline-md"
+                        >
+                          <thead>
+                            <tr class="text-[0.75rem] text-muted-foreground">
+                              <th
+                                scope="col"
+                                class="py-1 ps-4 text-start font-semibold"
+                                >{m.downloads_col_boundaries()}</th
+                              >
+                              <th
+                                scope="col"
+                                class="py-1 text-end font-semibold"
+                                >{m.downloads_col_shapes()}</th
+                              >
+                              <th
+                                scope="col"
+                                class="py-1 text-end font-semibold"
+                                >{m.downloads_col_areas()}</th
+                              >
+                              <th
+                                scope="col"
+                                class="py-1 text-end font-semibold"
+                                >{m.downloads_col_years()}</th
+                              >
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {#each group.rows as shape, index (`${shape.scheme}|${index}`)}
+                              <tr class="border-bs">
+                                <th
+                                  scope="row"
+                                  class="py-1 ps-4 text-start font-normal"
+                                >
+                                  {shape.noun ?? shape.scheme}
+                                  <span
+                                    class="ms-1.5 font-figures text-[0.75rem] text-muted-foreground"
+                                    >{shape.scheme}</span
+                                  >
+                                </th>
+                                <td
+                                  class="py-1 text-end font-figures tabular-nums"
+                                  >{count(shape.shapes)}</td
+                                >
+                                <td
+                                  class="py-1 text-end font-figures text-muted-foreground tabular-nums"
+                                  >{count(shape.areas)}</td
+                                >
+                                <td
+                                  class="py-1 text-end font-figures text-muted-foreground tabular-nums"
+                                  >{span(shape.first, shape.last)}</td
+                                >
+                              </tr>
+                            {/each}
+                          </tbody>
+                        </table>
+                      </div>
+                    </details>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+          </section>
+        {/if}
+
+        <section
+          id="tables"
+          class="grid scroll-mbs-16 gap-5"
+          aria-labelledby="tables-title"
+        >
+          {@render heading(
+            "tables",
+            m.downloads_dictionary(),
+            m.downloads_dictionary_lede(),
+          )}
+          <Tables files={release.files} />
+        </section>
+
+        {#if release.gaps != null && release.gaps.rows > 0}
+          <section
+            id="gaps"
+            class="grid scroll-mbs-16 gap-5"
+            aria-labelledby="gaps-title"
+          >
+            {@render heading(
+              "gaps",
+              m.downloads_gaps(),
+              m.downloads_gaps_lede(),
+            )}
+            <Gaps calver={release.calver} gaps={release.gaps} />
           </section>
         {/if}
 
         <section
           id="changes"
-          class="grid scroll-mbs-6 gap-4"
+          class="grid scroll-mbs-16 gap-5"
           aria-labelledby="changes-title"
         >
-          <h2 id="changes-title" class="heading">{m.downloads_changes()}</h2>
-          <p
-            class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
-          >
-            {release.since == null
+          {@render heading(
+            "changes",
+            m.downloads_changes(),
+            release.since == null
               ? m.downloads_changes_first({
                   count: release.changes,
                   until: date(release.upto.slice(0, 10)),
@@ -617,8 +995,121 @@
                   count: release.changes,
                   since: date(release.since.slice(0, 10)),
                   until: date(release.upto.slice(0, 10)),
-                })}
-          </p>
+                }),
+          )}
+          {#if release.manifestChanges != null}
+            {const changed = $derived(release.manifestChanges)}
+            <div
+              class="grid gap-x-10 gap-y-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            >
+              <dl
+                class="grid content-start border-bs-2 border-foreground text-[0.8125rem]"
+              >
+                <div
+                  class="grid grid-cols-[minmax(0,1fr)_auto] border-be py-1.5"
+                >
+                  <dt>{m.downloads_changes_changesets()}</dt>
+                  <dd class="font-figures font-semibold tabular-nums">
+                    {count(changed.changesets)}
+                  </dd>
+                </div>
+                <div
+                  class="grid grid-cols-[minmax(0,1fr)_auto] border-be py-1.5"
+                >
+                  <dt>{m.downloads_changes_result_sets()}</dt>
+                  <dd class="font-figures font-semibold tabular-nums">
+                    {count(changed.result_sets)}
+                  </dd>
+                </div>
+                {#if changed.superseding > 0}
+                  <div
+                    class="grid grid-cols-[minmax(0,1fr)_auto] border-be py-1.5"
+                  >
+                    <dt>{m.downloads_changes_superseding()}</dt>
+                    <dd class="font-figures font-semibold tabular-nums">
+                      {count(changed.superseding)}
+                    </dd>
+                  </div>
+                {/if}
+                {#each Object.entries(changed.kinds).toSorted((a, b) => b[1] - a[1]) as [kind, value] (kind)}
+                  <div
+                    class="grid grid-cols-[minmax(0,1fr)_auto] border-be py-1.5 ps-3 text-muted-foreground"
+                  >
+                    <dt>{changeLabel(kind)}</dt>
+                    <dd class="font-figures tabular-nums">{count(value)}</dd>
+                  </div>
+                {/each}
+              </dl>
+              {#if pipelines.length > 0}
+                <div class="grid content-start gap-2">
+                  <h3 class="text-[0.8125rem] font-semibold">
+                    {m.downloads_changes_busiest()}
+                  </h3>
+                  <table class="text-[0.8125rem] inline-full">
+                    <thead>
+                      <tr
+                        class="border-be text-[0.75rem] text-muted-foreground"
+                      >
+                        <th scope="col" class="pbe-1 text-start font-semibold"
+                          >{m.downloads_col_pipeline()}</th
+                        >
+                        <th scope="col" class="pbe-1 text-end font-semibold"
+                          >{m.downloads_col_changes()}</th
+                        >
+                        <th scope="col" class="pbe-1 text-end font-semibold"
+                          >{m.downloads_changes_result_sets()}</th
+                        >
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each pipelines.slice(0, 10) as row (row.pipeline)}
+                        <tr class="border-be">
+                          <th
+                            scope="row"
+                            class="py-1 text-start font-figures font-normal"
+                            >{row.pipeline}</th
+                          >
+                          <td class="py-1 text-end font-figures tabular-nums"
+                            >{count(row.changesets)}</td
+                          >
+                          <td class="py-1 text-end font-figures tabular-nums"
+                            >{count(row.result_sets)}</td
+                          >
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                  {#if pipelines.length > 10}
+                    <p class="text-[0.75rem] text-muted-foreground">
+                      {m.downloads_changes_pipelines({
+                        count: pipelines.length,
+                      })}
+                    </p>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+            {#if changed.tiers.length > 0}
+              <div class="grid gap-2">
+                <h3 class="text-[0.8125rem] font-semibold">
+                  {m.downloads_changes_tiers()}
+                </h3>
+                <ul class="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
+                  {#each changed.tiers as move (move.code)}
+                    <li>
+                      <span class="font-semibold"
+                        >{countryName(move.code.toUpperCase(), move.name)}</span
+                      >
+                      <span
+                        class="font-figures text-muted-foreground tabular-nums"
+                        >T{move.from} → T{move.to}</span
+                      >
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+          {/if}
           {#key release.calver}
             <Changes
               calver={release.calver}
@@ -629,32 +1120,15 @@
         </section>
 
         <section
-          id="files"
-          class="grid scroll-mbs-6 gap-4"
-          aria-labelledby="files-title"
+          id="use"
+          class="grid scroll-mbs-16 gap-5"
+          aria-labelledby="use-title"
         >
-          <h2 id="files-title" class="heading">{m.downloads_files()}</h2>
-          <p
-            class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
-          >
-            {m.downloads_files_lede()}
-          </p>
-          <Files calver={release.calver} files={release.files} />
-        </section>
-
-        <section
-          id="quickstart"
-          class="grid scroll-mbs-6 gap-4"
-          aria-labelledby="quickstart-title"
-        >
-          <h2 id="quickstart-title" class="heading">
-            {m.downloads_quickstart()}
-          </h2>
-          <p
-            class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
-          >
-            {m.downloads_quickstart_lede()}
-          </p>
+          {@render heading(
+            "use",
+            m.downloads_quickstart(),
+            m.downloads_quickstart_lede(),
+          )}
           <ol class="grid gap-5">
             {#each steps as step, index (step.code)}
               <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
@@ -663,12 +1137,39 @@
                   aria-hidden="true">{index + 1}</span
                 >
                 <p class="text-[0.9375rem] text-pretty">{step.text}</p>
-                <div class="col-start-2">
+                <div class="col-start-2 min-inline-0">
                   {@render code(step.code, step.text)}
                 </div>
               </li>
             {/each}
           </ol>
+          <div class="grid gap-2 pbs-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="text-[0.9375rem] font-semibold">
+                {m.downloads_from_code()}
+              </h3>
+              <Segmented
+                options={[
+                  { value: "duckdb", label: "DuckDB" },
+                  { value: "python", label: "Python" },
+                  { value: "r", label: "R" },
+                ]}
+                bind:value={language}
+                label={m.downloads_from_code()}
+                size="sm"
+              />
+            </div>
+            {#if language === "duckdb"}
+              {@render code(
+                "select e.date_from, count(*) as results\nfrom results r\njoin result_set rs on rs.k = r.result_set_k\njoin contest c on c.id = rs.contest_id\njoin election e on e.id = c.election_id\ngroup by all\norder by 1 desc\nlimit 20;",
+                "DuckDB",
+              )}
+            {:else if language === "python"}
+              {@render code(snippets.python, "Python")}
+            {:else}
+              {@render code(snippets.r, "R")}
+            {/if}
+          </div>
           <div class="grid gap-2 pbs-2">
             <h3 class="text-[0.9375rem] font-semibold">
               {m.downloads_one_file()}
@@ -683,12 +1184,12 @@
               {m.downloads_stable()}
             </h3>
             <p
-              class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
+              class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-[64ch]"
             >
               {m.downloads_stable_lede()}
             </p>
-            <ul class="grid border-bs text-sm">
-              {#each SHARED_FILES as file (file)}
+            <ul class="grid border-bs text-[0.8125rem]">
+              {#each release.shared as file (file)}
                 <li
                   class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-be py-1"
                 >
@@ -715,18 +1216,15 @@
 
         <section
           id="licenses"
-          class="grid scroll-mbs-6 gap-4"
+          class="grid scroll-mbs-16 gap-5"
           aria-labelledby="licenses-title"
         >
-          <h2 id="licenses-title" class="heading">
-            {m.downloads_licenses()}
-          </h2>
-          <p
-            class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
-          >
-            {m.downloads_licenses_lede()}
-          </p>
-          <dl class="grid border-bs text-sm">
+          {@render heading(
+            "licenses",
+            m.downloads_licenses(),
+            m.downloads_licenses_lede(),
+          )}
+          <dl class="grid border-bs-2 border-foreground text-sm">
             {#each bundles?.bundles ?? [] as name (name)}
               {const bundle = $derived(release.bundles[name])}
               {const size = $derived(bundles?.cell(name, "all"))}
@@ -764,13 +1262,15 @@
                 {m.downloads_held()}
               </h3>
               <p
-                class="text-sm text-pretty text-muted-foreground max-inline-[62ch]"
+                class="text-[0.8125rem] text-pretty text-muted-foreground max-inline-[64ch]"
               >
                 {m.downloads_held_lede()}
               </p>
-              <ul class="grid list-disc gap-1 ps-5 text-sm">
+              <ul class="grid gap-1 text-sm">
                 {#each release.held as entry (entry)}
-                  <li class="text-pretty">{entry}</li>
+                  <li class="border-s-2 border-border ps-3 text-pretty">
+                    {entry}
+                  </li>
                 {/each}
               </ul>
             </div>
@@ -779,10 +1279,10 @@
 
         <section
           id="cite"
-          class="grid scroll-mbs-6 gap-4 max-inline-176"
+          class="grid scroll-mbs-16 gap-5 max-inline-176"
           aria-labelledby="cite-title"
         >
-          <h2 id="cite-title" class="heading">{m.downloads_cite()}</h2>
+          {@render heading("cite", m.downloads_cite(), null)}
           <CiteBody
             published={release.upto}
             release={{ calver: release.calver, doi: release.doi }}
@@ -792,12 +1292,10 @@
         {#if releases.length > 1}
           <section
             id="releases"
-            class="grid scroll-mbs-6 gap-4"
+            class="grid scroll-mbs-16 gap-5"
             aria-labelledby="releases-title"
           >
-            <h2 id="releases-title" class="heading">
-              {m.downloads_releases()}
-            </h2>
+            {@render heading("releases", m.downloads_releases(), null)}
             <div class="overflow-x-auto">
               <table class="text-sm inline-full min-inline-136">
                 <thead>

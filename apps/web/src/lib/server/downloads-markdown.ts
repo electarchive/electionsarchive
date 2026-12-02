@@ -13,7 +13,6 @@ import {
   levelLabel,
   questionLabel,
   quickstart,
-  SHARED_FILES,
   sharedLabel,
   span,
   stageLabel,
@@ -289,7 +288,7 @@ export function releaseMarkdown({
     m.downloads_stable_lede(),
     "",
   );
-  for (const file of SHARED_FILES) {
+  for (const file of release.shared) {
     lines.push(`- ${latestUrl(origin, file)}: ${sharedLabel(file)}`);
   }
   lines.push(
@@ -320,7 +319,7 @@ export function releaseMarkdown({
     `### ${m.downloads_shared()}`,
     "",
   );
-  for (const file of SHARED_FILES) {
+  for (const file of release.shared) {
     lines.push(
       `- [${file}](${fileUrl(origin, release.calver, file)}): ${sharedLabel(file)}`,
     );

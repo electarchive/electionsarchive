@@ -2880,7 +2880,6 @@
   "coverage_overview_totals": "Arşivde {first} ile {last} arasında {elections} seçim ve {contests} yarış yer alıyor.",
   "coverage_overview_column_country": "Ülke",
   "coverage_overview_column_span": "Arşivdeki yıllar",
-  "coverage_overview_how": "Sayımlar nasıl yapılıyor",
   "coverage_overview_explain_count": "Her ülkenin resmî listesi, o ülkenin sayfasında belirtilen yasalara, seçim kurullarına ve istatistik kurumlarına dayanır. Neyin listede yer alacağına arşivin kendi kayıtları karar vermez.",
   "coverage_overview_explain_gaps": "Bir seçim türü ya da bir yıl aralığı için resmî liste yoksa, ülkenin sayfasında bu durum belirtilir. Tahmin yürütülmez.",
   "coverage_level_br_president": "Cumhurbaşkanlığı seçimleri",
@@ -3003,6 +3002,80 @@
   "coverage_unsurveyed": "Henüz incelenmedi",
   "coverage_unsurveyed_hint": "Bu ülkeler ve bölgeler kendi yönetimlerini seçiyor, ancak seçim sayımları henüz başlamadı; bu yüzden arşiv hangi seçimleri tutması gerektiğini henüz bilmiyor. Her biri arşivde şimdiden bulunan seçimleri gösterir.",
   "coverage_unsurveyed_held": "Arşivdeki seçimler: {elections}",
+  "coverage_status_held": "Sonuçlar var",
+  "coverage_status_queued": "Yükleniyor",
+  "coverage_status_open": "Başlanmadı",
+  "coverage_status_blocked": "Erişilemiyor",
+  "coverage_headline": "{countries} ülkede yapılan {total} seçim türünden {held} tanesinin sonuçları arşivde var.",
+  "coverage_headline_note": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Arşivde bir seçim türünün en az bir yarışı varsa, o türün sonuçları var sayılır. “Erişilemiyor”: kaynak var ama arşiv henüz ona erişemiyor. Kapsam dışı olan {countText} seçim türü daha burada sayılmıyor.",
+        "countPlural=*": "Arşivde bir seçim türünün en az bir yarışı varsa, o türün sonuçları var sayılır. “Erişilemiyor”: kaynak var ama arşiv henüz ona erişemiyor. Kapsam dışı olan {countText} seçim türü daha burada sayılmıyor."
+      }
+    }
+  ],
+  "coverage_spec_countries": "Ülkeler ve bölgeler",
+  "coverage_spec_surveyed": "İncelenen",
+  "coverage_spec_contests": "Yarışlar",
+  "coverage_spec_updated": "Son güncelleme",
+  "coverage_spec_release": "Düzeylerin dayandığı sürüm",
+  "coverage_tiers_title": "Ülkeler hangi düzeyde",
+  "coverage_tiers_release": "Düzeyler {version} sürümüne göredir.",
+  "coverage_tiers_filter": "Aşağıda yalnızca o düzeydeki ülkeleri görmek için bir düzey seçin.",
+  "coverage_target": "Sonraki sürümün ({version}) hedefi: {countries} için {tier} düzeyi.",
+  "coverage_world_title": "Tüm ülkelere genel bakış",
+  "coverage_world_lede": "Her kutu, kendi seçimlerini yapan bir ülke veya bölgedir. Rakamları görmek için imleci bir kutunun üzerine getirin. Ülkenin kapsam sayfasını açmak için kutuyu seçin.",
+  "coverage_world_label": "İlerleme durumuna göre sıralı ülkeler ve bölgeler",
+  "coverage_world_tile": "{name}, {tier}",
+  "coverage_world_by_tier": "Düzey",
+  "coverage_world_by_kinds": "Seçim türleri",
+  "coverage_world_color": "Renklendirme ölçütü",
+  "coverage_world_held": "Sonuç var",
+  "coverage_world_queued": "Arşive ekleniyor",
+  "coverage_world_missing": "Başlanmadı veya engellendi",
+  "coverage_world_unsurveyed": "Bu ülkenin seçimleri arşivde henüz listelenmedi.",
+  "coverage_kinds_held": "{total} türden {held}",
+  "coverage_col_elections": "Seçimler",
+  "coverage_col_kinds": "Sonucu olan türler",
+  "coverage_table_title": "Ülke ülke",
+  "coverage_find": "Ülke ara",
+  "coverage_scope_label": "Göster",
+  "coverage_scope_all": "Tümü",
+  "coverage_scope_surveyed": "İncelenenler",
+  "coverage_tier_clear": "Düzey filtresini kaldır",
+  "coverage_showing": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} ülke",
+        "countPlural=*": "{countText} ülke"
+      }
+    }
+  ],
+  "coverage_sort_by": "Sırala: {column}",
+  "coverage_none_match": "Eşleşen ülke yok.",
+  "coverage_standing_title": "Durum",
+  "coverage_standing_lede": "{version} sürümüne göre {country} için arşivin eksiksizlik düzeyleri. Bir ülke, verisi o düzeyin denetimlerinden geçince o düzeye ulaşır. Her düzey için altındaki tüm düzeyler gerekir.",
+  "coverage_standing_reached": "Ulaşıldı",
+  "coverage_standing_next": "Sıradaki",
+  "coverage_standing_later": "Daha sonra",
+  "coverage_standing_target": "{version} sürümünde hedefleniyor",
+  "coverage_standing_missing": "Hâlâ eksik",
+  "coverage_standing_none": "Henüz düzey yok: arşiv bu ülkede yapılan seçimlerin tümünü listelemedi.",
+  "coverage_goal_progress": "{total} içinden {done} tamamlandı",
+  "coverage_goal_latest": "Son ulusal seçimler",
   "map_no_results": "Bu yarış için sonuç yok",
   "map_missing_title": "Bu yarış için harita yok",
   "map_missing_places": "Arşivde {noun} sınırları yok, bu yüzden bu sonuçlar haritada çizilemiyor. Aşağıdaki tabloda sonuçlar {noun} düzeyinde listelenir.",
@@ -4634,8 +4707,6 @@
   "downloads_not_latest_link": "En son sürüme git: {version}",
   "downloads_contents_nav": "Bu sayfada",
   "downloads_contents": "İçerik",
-  "downloads_lead_label": "seçim sonuçları",
-  "downloads_lead_span": "{first} ile {last} arası",
   "downloads_delta_title": "{version} sürümünden bu yana değişim",
   "downloads_delta_head": "{version} sonrası değişim",
   "downloads_span_line": "{first} ile {last} arasındaki seçimler.",
@@ -4678,7 +4749,6 @@
   "downloads_country_open": "{country} sayfasına git",
   "downloads_worldwide": "Dünya geneli",
   "downloads_other": "Diğer",
-  "downloads_breakdown": "Türe göre",
   "downloads_shapes": "Sınırlar",
   "downloads_shapes_lede": "Sonuçların bildirildiği yerlerin sınır geometrileri, sınır setine göre gruplanmıştır. Sınırları değişen bir yerin her sürümü için ayrı bir sınır geometrisi var.",
   "downloads_col_boundaries": "Sınır seti",
@@ -4733,20 +4803,12 @@
   "downloads_change_edit": "Düzenlemeler",
   "downloads_change_release": "Sürümler",
   "downloads_files": "Dosyalar",
-  "downloads_files_lede": "Her tablonun Parquet ve gzip ile sıkıştırılmış CSV dosyası var. Dosyalar lisans paketine, sonuç dosyaları ayrıca ülkeye göre bölünür. Sınırlar yalnızca GeoParquet biçiminde. Aşağıdaki her bağlantı bu sitede kalır ve GitHub'daki dosyaya yönlendirir.",
-  "downloads_sizes_caption": "Lisans paketine ve biçime göre indirme boyutu",
-  "downloads_col_bundle": "Paket",
-  "downloads_col_total": "Toplam",
   "downloads_shared": "Ortak dosyalar",
   "downloads_shared_sql": "Her Parquet dosyasını görünüm olarak açan DuckDB betiği",
   "downloads_shared_sums": "Her dosyanın SHA-256 sağlama toplamı",
   "downloads_shared_manifest": "Her dosyanın tablosu, paketi, satır sayısı, boyutu ve sağlama toplamı",
   "downloads_shared_attribution": "Kaynaklar ve her lisansın istediği atıf",
   "downloads_shared_gaps": "Arşivdeki bilinen tüm eksikler, nedenleri ve kontrol edilen kaynaklarla birlikte",
-  "downloads_tables": "Tablolar",
-  "downloads_filter": "Filtre",
-  "downloads_filter_placeholder": "Tablo, ülke veya dosya",
-  "downloads_files_none": "Eşleşen dosya yok.",
   "downloads_rows": [
     {
       "declarations": [
@@ -4823,6 +4885,264 @@
   "downloads_formula_referendum": "Halkoylaması",
   "downloads_question_counter_proposal": "Karşı öneri",
   "downloads_question_tie_break": "Eşitlik bozma sorusu",
+  "downloads_build_title": "İndirme paketi oluşturma",
+  "downloads_build_lede": "İhtiyacınız olan tabloları, ülkeleri, biçimi ve lisansları seçin. Sayfada yalnızca bu dosyaları indiren bir komut oluşur. Komut, sağlama toplamlarını ve DuckDB betiğini de indirir.",
+  "downloads_build_tables": "Tablolar",
+  "downloads_build_all": "Tümünü seç",
+  "downloads_build_none": "Tümünü kaldır",
+  "downloads_build_countries": "Ülkeler",
+  "downloads_build_countries_note": "Sonuçlar ve sınır geometrileri ülkelere göre ayrı dosyalarda yer alır. Diğer tablolar tüm dünyayı kapsar. Bu tablolar ülkelere bölünmez.",
+  "downloads_build_all_countries": "Tüm ülkeleri seç",
+  "downloads_build_chosen": "Seçilen ülkeler",
+  "downloads_build_remove": "Kaldır: {country}",
+  "downloads_build_country_search": "Ülke ara",
+  "downloads_build_no_country": "Eşleşen ülke yok.",
+  "downloads_build_format": "Biçim",
+  "downloads_build_both": "İkisi de",
+  "downloads_build_format_note": "Parquet dosyaları daha küçüktür ve sütun türlerini korur. CSV dosyaları gzip ile sıkıştırılır. Sınır geometrileri yalnızca GeoParquet biçiminde indirilebilir.",
+  "downloads_build_license": "Lisans paketleri",
+  "downloads_build_selection": "İndirilecek dosyalar",
+  "downloads_build_tally": "{files} dosya, {rows} satır",
+  "downloads_build_empty": "Hiçbir şey seçilmedi. En az bir tablo seçin.",
+  "downloads_build_tool": "İndirme aracı",
+  "downloads_build_gh": "GitHub CLI",
+  "downloads_build_copy": "Komutu kopyala",
+  "downloads_build_save": "URL listesini kaydet",
+  "downloads_build_shared_note": "Komut şu dosyaları da indirir: {files}.",
+  "downloads_build_reset": "Tercihleri sıfırla",
+  "downloads_build_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} dosya seçildi",
+        "countPlural=*": "{countText} dosya seçildi"
+      }
+    }
+  ],
+  "downloads_changes_busiest": "En yoğun veri hatları",
+  "downloads_changes_changesets": "Yayımlanan değişiklik paketleri",
+  "downloads_changes_result_sets": "Sonuç setleri",
+  "downloads_changes_superseding": "Öncekilerin yerini alan sonuç setleri",
+  "downloads_changes_pipelines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} veri hattından ilk 10",
+        "countPlural=*": "{countText} veri hattından ilk 10"
+      }
+    }
+  ],
+  "downloads_changes_tiers": "Kademesi değişen ülkeler",
+  "downloads_col_tier": "Düzey",
+  "downloads_commit": "Kod commit'i",
+  "downloads_country_download": "{country} verilerini indir",
+  "downloads_country_gaps": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} bilinen eksik",
+        "countPlural=*": "{countText} bilinen eksik"
+      }
+    }
+  ],
+  "downloads_dictionary": "Tablolar",
+  "downloads_dictionary_lede": "Sürümdeki tüm tablolar, içeriklerine göre gruplandı. Tablolar birbirine ID ile bağlanır. electionsarchive.sql hepsini DuckDB görünümü olarak açar.",
+  "downloads_dictionary_split": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ülkelere göre bölünmüş: {countText} ülke.",
+        "countPlural=*": "Ülkelere göre bölünmüş: {countText} ülke."
+      }
+    }
+  ],
+  "downloads_dictionary_parts": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} parça halinde.",
+        "countPlural=*": "{countText} parça halinde."
+      }
+    }
+  ],
+  "downloads_format_version": "Biçim sürümü",
+  "downloads_from_code": "Koddan erişim",
+  "downloads_gap_known": "Bilinen eksikler",
+  "downloads_gap_known_note": "Tüm kaynaklar denendi. Hiçbirinde bu veri yok.",
+  "downloads_gap_blocked": "Erişilemiyor",
+  "downloads_gap_blocked_note": "Bir kaynak var ama arşiv henüz ona erişemiyor.",
+  "downloads_gap_inapplicable": "Söz konusu değil",
+  "downloads_gap_inapplicable_note": "Orada bu ayrıntı düzeyi yok. Bu yüzden toplanacak bir veri de yok.",
+  "downloads_gaps": "Bilinen eksikler",
+  "downloads_gaps_lede": "Arşivde hangi verilerin eksik olduğu ve nedenleri. Her eksik, gaps.csv dosyasında bir satırdır. Satırda gerekçe, kontrol edilen kaynaklar ve son kontrol tarihi yer alır.",
+  "downloads_gaps_by_country": "Ülkelere göre",
+  "downloads_gaps_coverage": "Tüm ülkelerin kapsamını gör",
+  "downloads_gaps_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Gerekçe ve kaynaklarıyla {countText} satır",
+        "countPlural=*": "Gerekçe ve kaynaklarıyla {countText} satır"
+      }
+    }
+  ],
+  "downloads_goal_national": "Ulusal seçimler",
+  "downloads_goal_fine": "Ayrıntılı sonuç",
+  "downloads_goal_subnational": "Eyaletler ve bölgeler",
+  "downloads_goal_referendums": "Halkoylamaları",
+  "downloads_goal_ep": "Avrupa Parlamentosu",
+  "downloads_goal_local": "Yerel seçimler",
+  "downloads_goal_census": "Seçim takvimi",
+  "downloads_goal_shapes": "Sınır geometrileri",
+  "downloads_goal_done": "{total} içinden {done} tamamlandı",
+  "downloads_kind_rc": "Sürüm adayı",
+  "downloads_kind_stable": "Kararlı sürüm",
+  "downloads_levels_title": "Ayrıntı düzeyleri",
+  "downloads_levels_lede": "Sürümdeki seçim ve yarış türleri, oy sayım yöntemleri ve sonuçların haritaya yerleştirildiği sınır setleri.",
+  "downloads_overview": "Genel bakış",
+  "downloads_previous": "Önceki sürüm",
+  "downloads_section_results": "Sonuçlar",
+  "downloads_section_elections": "Seçimler, yarışlar ve makamlar",
+  "downloads_section_people": "Kişiler ve partiler",
+  "downloads_section_geography": "Yerler ve sınırlar",
+  "downloads_section_provenance": "Kaynaklar ve geçmiş",
+  "downloads_section_census": "Kapsam referans verileri",
+  "downloads_section_other": "Diğer",
+  "downloads_shape_sets": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} sınır seti",
+        "countPlural=*": "{countText} sınır seti"
+      }
+    }
+  ],
+  "downloads_shared_changes": "Veri hattına ve ülkeye göre önceki sürümden bu yana değişenler",
+  "downloads_sort_tier": "Kademe",
+  "downloads_strip_hint": "Dosyalarını indirmek için bir ülke seçin.",
+  "downloads_strip_pick": "{country}, {count} sonuç. Bu ülkenin verilerini indir.",
+  "downloads_strip_rest": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} ülke daha",
+        "countPlural=*": "{countText} ülke daha"
+      }
+    }
+  ],
+  "downloads_strip_title": "Ülkelere göre {count} sonuç",
+  "downloads_tier_none": "Henüz incelenmedi",
+  "downloads_tier_none_note": "Arşivde bu ülkedeki seçimlerin tümü henüz listelenmedi.",
+  "downloads_tier_surveyed": "İncelendi",
+  "downloads_tier_surveyed_note": "Ülkedeki tüm seçimler listelendi. Veri toplama başladı.",
+  "downloads_tier_national": "Ulusal",
+  "downloads_tier_national_note": "Son ulusal seçimlerin sonuçları.",
+  "downloads_tier_history": "Ulusal seçim geçmişi",
+  "downloads_tier_history_note": "İlk seçimden bu yana tüm ulusal seçimlerin sonuçları.",
+  "downloads_tier_fine": "Ayrıntılı sonuç",
+  "downloads_tier_fine_note": "Yetkililerin yayımladığı en küçük birimlere kadar sonuçlar.",
+  "downloads_tier_subnational": "Bölgesel",
+  "downloads_tier_subnational_note": "Eyalet ve bölge seçimleri, halkoylamaları ve Avrupa Parlamentosu seçimleri.",
+  "downloads_tier_local": "Yerel",
+  "downloads_tier_local_note": "Yerel seçimler de dâhil.",
+  "downloads_tier_next": "{tier} için gerekenler",
+  "downloads_tier_provisional": "Geçici",
+  "downloads_tiers_title": "Tamlık kademeleri",
+  "downloads_tiers_lede": "Bir ülke, verisi o düzeyin denetimlerinden geçince ve bir örneklem elle incelenince o düzeye ulaşır. Her düzey, altındaki düzeylerin üzerine kurulur.",
+  "downloads_watermark": "Dahil edilen son değişiklik",
+  "downloads_table_results": "Tüm oy sayıları. Bir sonuç kümesindeki her seçenek, sonuç birimi, ölçü ve oy kullanma biçimi için bir satır yer alır.",
+  "downloads_table_result_set": "Bir yarışın tek bir aşamadaki sonuç tablosu ve bu tablonun kaynağı. Aşama örneğin geçici veya onaylanmış sonuç olabilir.",
+  "downloads_table_outcome": "Yetkili kurumun her seçenek veya aday için açıkladığı sonuç. Örneğin seçildi, elendi, kabul edildi ya da kazanılan sandalye sayısı.",
+  "downloads_table_value_locator": "Taranmış bir belgede dijitalleştirilen her sayının okunduğu sayfa ve konum.",
+  "downloads_table_measure": "Bir sayının neyi saydığını gösteren kodlar. Örneğin oy, kayıtlı seçmen veya boş oy pusulası.",
+  "downloads_table_channel": "Oyların nasıl kullanıldığını gösteren kodlar. Örneğin seçim günü, erken oylama veya posta yoluyla.",
+  "downloads_table_election": "Oy kullanılan bir seçim. Tarihi ve seçimi düzenleyen siyasi birim de yer alır.",
+  "downloads_table_contest": "Bir seçimdeki tek bir karar: bir makam, bir sandalye grubu ya da oy pusulasındaki bir soru.",
+  "downloads_table_contest_option": "Oy pusulasındaki bir satır: bir aday, bir parti listesi ya da bir soruya verilen yanıt.",
+  "downloads_table_candidacy": "Bir kişinin oy pusulası satırındaki yeri. Liste sırası ve görevde olup olmadığı da yer alır.",
+  "downloads_table_candidacy_nomination": "Bir partinin bir kişiyi aday göstermesi. Birden fazla partinin aynı adayı göstermesi de bu tabloda yer alır.",
+  "downloads_table_ballot_question": "Bir halkoylaması veya halk girişimi sorusu ve türü.",
+  "downloads_table_ballot_question_text": "Oy pusulasındaki bir sorunun, basıldığı her dildeki metni.",
+  "downloads_table_electoral_system": "Bir yarışın sonucunu belirleyen kurallar: formül, barajlar ve bölge büyüklüğü.",
+  "downloads_table_body": "Parlamento veya meclis gibi bir kurul.",
+  "downloads_table_body_size": "Bir kurulun zaman içinde açıklanan üye sayısı.",
+  "downloads_table_office": "Cumhurbaşkanlığı, belediye başkanlığı veya valilik gibi seçimle gelinen bir makam.",
+  "downloads_table_seat": "Bir kuruldaki sandalye ya da bir makam koltuğu.",
+  "downloads_table_tenure": "Bir makamda veya kurulda geçen görev süresi. Başlangıç ve bitiş tarihi de yer alır.",
+  "downloads_table_person": "Bir aday veya görev sahibi. Yalnızca kaynakların yayımladığı bilgiler yer alır.",
+  "downloads_table_person_party_membership": "Bir kişinin zaman içindeki parti üyelikleri.",
+  "downloads_table_party": "Bir siyasi parti.",
+  "downloads_table_party_affiliation": "Bir partinin, bir Avrupa partisi gibi daha geniş bir gruba üyeliği.",
+  "downloads_table_party_color": "Bir partinin kullandığı renkler ve kaynakları.",
+  "downloads_table_party_founding": "Bir partinin ne zaman ve nasıl kurulduğu.",
+  "downloads_table_party_relation": "Partilerin bölünme, birleşme ve ad değişikliğiyle birbirinden nasıl türediği.",
+  "downloads_table_alliance": "Bir seçim ittifakı veya ortak liste.",
+  "downloads_table_alliance_member": "Bir ittifaktaki partiler.",
+  "downloads_table_geometry": "GeoParquet biçiminde sınır geometrisi. Her yer ve sınır tarihi için bir kayıt var.",
+  "downloads_table_polity": "Ülkeden okul bölgesine kadar, seçim düzenleyen bir yönetim veya kurum.",
+  "downloads_table_polity_parent": "Hangi siyasi birimin hangisinin içinde yer aldığı.",
+  "downloads_table_polity_relation": "Siyasi birimler arasındaki diğer bağlar. Örneğin halefler ve selefler.",
+  "downloads_table_scheme": "İlçeler veya sandık bölgeleri gibi aynı türden yerlerin oluşturduğu grup.",
+  "downloads_table_boundary_set": "Bir yer grubu ve bu grubun belirli bir tarihteki sınırları.",
+  "downloads_table_area": "Sonuçların bildirildiği yer: bölge, belediye, sandık bölgesi veya başka bir alan.",
+  "downloads_table_area_code": "Nüfus sayımı veya seçim kurulu kodları gibi resmî yer kodları.",
+  "downloads_table_area_parent": "Hangi yerin hangisinin içinde olduğu.",
+  "downloads_table_area_event": "Bir yerin sınırlarının değiştiği, yerlerin birleştiği veya bölündüğü tarihler.",
+  "downloads_table_area_figure": "Bir yere ait nüfus gibi tarihli rakamlar.",
+  "downloads_table_reporting_unit": "Oyların sayılıp bildirildiği yer.",
+  "downloads_table_reporting_unit_area": "Her sonuç biriminin bağlı olduğu yerler.",
+  "downloads_table_source": "Arşivin yararlandığı tüm kaynaklar ile bunların yayımcısı, adresi ve lisansı.",
+  "downloads_table_citation": "Hangi kaydın hangi kaynağa dayandığı.",
+  "downloads_table_changeset": "Arşive yapılan her değişiklik paketi, paketi oluşturan işlem hattı ve yayımlanma tarihi.",
+  "downloads_table_entity": "Her kaydın ID'si ve türü. Tüm tablolar bu bilgileri ortak kullanır.",
+  "downloads_table_name": "Kayıtların her dil ve yazı sistemindeki adları. Ad değiştiyse değişiklik tarihleri de yer alır.",
+  "downloads_table_external_id": "Wikidata gibi başka sistemlerdeki ID'ler.",
+  "downloads_table_census_tier": "Her siyasi birimdeki yönetim kademeleri.",
+  "downloads_table_census_tier_count": "Her kademede kaç yönetim olduğu.",
+  "downloads_table_census_class": "Her siyasi birimin yaptığı seçim türleri.",
+  "downloads_table_census_match": "Her yarışın hangi seçim türüne ait olduğu.",
+  "downloads_table_census_date": "Arşivin her seçim türü için beklediği seçim tarihleri.",
+  "downloads_table_census_world": "Her ülkenin seçim durumu: kendi seçimlerini yapıyor, başka bir ülkenin seçimlerine katılıyor ya da hiç seçim yapmıyor.",
   "settings_account_title": "Hesap",
   "settings_account_lede": "E-posta adresinizi veya parolanızı değiştirin ya da hesabınızı silin.",
   "settings_cancel": "Vazgeç",

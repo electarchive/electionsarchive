@@ -1,7 +1,13 @@
 import { error } from "@sveltejs/kit";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
-import { describe, fileUrl, latestUrl, tag } from "#lib/downloads.js";
+import {
+  describe,
+  fileUrl,
+  latestUrl,
+  SHARED_FILES,
+  tag,
+} from "#lib/downloads.js";
 import { m } from "#lib/paraglide/messages.js";
 import { remember } from "#lib/server/cache.js";
 import { db } from "#lib/server/db/index.js";
@@ -40,7 +46,20 @@ const CountrySchema = v.object({
   contests: Count,
   result_sets: Count,
   results: Count,
-  levels: list(v.object({ kind: v.string(), contests: Count, ...Spanned })),
+  levels: list(
+    v.pipe(
+      v.object({
+        kind: v.optional(v.string()),
+        level: v.optional(v.string()),
+        contests: Count,
+        ...Spanned,
+      }),
+      v.transform(({ kind, level, ...rest }) => ({
+        ...rest,
+        kind: kind ?? level ?? "",
+      })),
+    ),
+  ),
   units: list(
     v.object({
       scheme: v.string(),
@@ -97,8 +116,96 @@ const FileSchema = v.object({
   sha256: v.string(),
 });
 
+const Text = v.nullish(v.string(), null);
+const Tally = v.optional(v.record(v.string(), v.number()), {});
+
+const GoalSchema = v.object({
+  done: Count,
+  open: Count,
+  complete: Count,
+  known_gap: Count,
+  not_applicable: Count,
+  blocked: Count,
+  progress: v.optional(v.number(), 0),
+  met: v.optional(v.boolean(), false),
+});
+
+const PolitySchema = v.object({
+  code: v.string(),
+  name: v.string(),
+  priority: v.optional(v.boolean(), false),
+  tier: v.optional(v.number(), -1),
+  target_tier: v.nullish(v.number(), null),
+  previous_tier: v.nullish(v.number(), null),
+  provisional: v.optional(v.boolean(), false),
+  goals: v.optional(v.record(v.string(), GoalSchema), {}),
+  latest: v.nullish(GoalSchema, null),
+  blockers: list(
+    v.object({ tier: Count, goal: v.string(), reason: v.string() }),
+  ),
+});
+
 const ManifestSchema = v.object({
+  kind: Text,
+  format: v.nullish(v.number(), null),
+  code_commit: Text,
+  migration: Text,
+  watermark_changeset_id: Text,
   watermark_published_at: v.nullish(v.string(), null),
+  tiers: list(
+    v.object({ tier: v.number(), key: v.string(), goals: list(v.string()) }),
+  ),
+  target: v.nullish(
+    v.object({
+      version: Text,
+      date: Text,
+      met: v.optional(v.boolean(), false),
+      items: list(
+        v.object({
+          polity: v.string(),
+          tier: v.number(),
+          reached: v.optional(v.boolean(), false),
+        }),
+      ),
+    }),
+    null,
+  ),
+  polities: list(PolitySchema),
+  changes: v.nullish(
+    v.object({
+      since: Text,
+      changesets: Count,
+      result_sets: Count,
+      superseding: Count,
+      kinds: Tally,
+      tiers: list(
+        v.object({
+          code: v.string(),
+          name: v.string(),
+          from: v.number(),
+          to: v.number(),
+        }),
+      ),
+      pipelines: list(
+        v.object({
+          pipeline: v.string(),
+          changesets: Count,
+          result_sets: Count,
+          superseding: Count,
+        }),
+      ),
+    }),
+    null,
+  ),
+  gaps: v.nullish(
+    v.object({
+      file: v.optional(v.string(), "gaps.csv"),
+      rows: Count,
+      categories: Tally,
+      polities: Tally,
+    }),
+    null,
+  ),
   bundles: v.optional(
     v.record(
       v.string(),
@@ -118,14 +225,7 @@ const ManifestSchema = v.object({
 export type Summary = v.InferOutput<typeof SummarySchema>;
 export type Country = v.InferOutput<typeof CountrySchema>;
 export type ReleaseFile = v.InferOutput<typeof FileSchema>;
-
-export const SHARED = [
-  "electionsarchive.sql",
-  "manifest.json",
-  "ATTRIBUTION.md",
-  "SHA256SUMS",
-  "gaps.csv",
-] as const;
+export type Polity = v.InferOutput<typeof PolitySchema>;
 
 const summaryOf = (value: unknown) => {
   if (value == null) {
@@ -198,7 +298,7 @@ export type ReleaseRow = Awaited<ReturnType<typeof releases>>[number];
 
 async function manifest(calver: string) {
   return remember(
-    `downloads:v1:manifest:${calver}`,
+    `downloads:v3:manifest:${calver}`,
     async () => {
       const found = await db.execute<{ manifest: unknown }>(
         sql`select manifest from release where calver = ${calver}`,
@@ -322,6 +422,19 @@ export async function release(calver: string) {
     held: found?.held ?? [],
     files: found?.files ?? [],
     summary: found?.summary ?? null,
+    shared: sharedOf(found?.format ?? null),
+    build: {
+      kind: found?.kind ?? null,
+      format: found?.format ?? null,
+      commit: found?.code_commit ?? null,
+      migration: found?.migration ?? null,
+      watermark: found?.watermark_changeset_id ?? null,
+    },
+    tiers: found?.tiers ?? [],
+    target: found?.target ?? null,
+    polities: found?.polities ?? [],
+    manifestChanges: found?.changes ?? null,
+    gaps: found?.gaps ?? null,
     groups,
     page: first,
   };
@@ -333,12 +446,30 @@ export async function latestCalver() {
   return (await releases())[0]?.calver ?? null;
 }
 
+export async function standing() {
+  const calver = await latestCalver();
+  const found = calver == null ? null : await manifest(calver);
+  return {
+    calver,
+    kind: found?.kind ?? null,
+    tiers: found?.tiers ?? [],
+    target: found?.target ?? null,
+    polities: found?.polities ?? [],
+  };
+}
+
+const sharedOf = (format: number | null) =>
+  SHARED_FILES.filter((file) => file !== "CHANGES.md" || format != null);
+
 export async function hasFile(calver: string, file: string) {
-  if (new Set<string>(SHARED).has(file)) {
-    return (await releases()).some((row) => row.calver === calver);
-  }
   const found = await manifest(calver);
-  return found?.files.some((entry) => entry.file === file) ?? false;
+  if (found == null) {
+    return false;
+  }
+  const shared: ReadonlyArray<string> = sharedOf(found.format);
+  return (
+    shared.includes(file) || found.files.some((entry) => entry.file === file)
+  );
 }
 
 export async function downloadsTwin(
@@ -391,7 +522,7 @@ export async function downloadsTwin(
               bundles: chosen.bundles,
               held: chosen.held,
               summary: chosen.summary,
-              shared: SHARED.map((file) => ({
+              shared: chosen.shared.map((file) => ({
                 file,
                 url: fileUrl(origin, chosen.calver, file),
                 latest: chosen.isLatest ? latestUrl(origin, file) : null,

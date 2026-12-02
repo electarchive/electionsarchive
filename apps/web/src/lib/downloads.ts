@@ -10,7 +10,10 @@ export const SHARED_FILES = [
   "manifest.json",
   "ATTRIBUTION.md",
   "gaps.csv",
+  "CHANGES.md",
 ] as const;
+
+export type SharedFile = (typeof SHARED_FILES)[number];
 
 const SHARED_LABELS: Record<(typeof SHARED_FILES)[number], () => string> = {
   "electionsarchive.sql": m.downloads_shared_sql,
@@ -18,10 +21,10 @@ const SHARED_LABELS: Record<(typeof SHARED_FILES)[number], () => string> = {
   "manifest.json": m.downloads_shared_manifest,
   "ATTRIBUTION.md": m.downloads_shared_attribution,
   "gaps.csv": m.downloads_shared_gaps,
+  "CHANGES.md": m.downloads_shared_changes,
 };
 
-export const sharedLabel = (file: (typeof SHARED_FILES)[number]) =>
-  SHARED_LABELS[file]();
+export const sharedLabel = (file: SharedFile) => SHARED_LABELS[file]();
 
 export const quickstart = (calver: string) => [
   {
@@ -61,6 +64,253 @@ export const latestUrl = (origin: string, file: string) =>
 
 export const githubUrl = (calver: string, file: string) =>
   `${REPOSITORY}/releases/download/data-${calver}/${file}`;
+
+export const FORMAT_NAMES: Record<Format, string> = {
+  parquet: "Parquet",
+  geoparquet: "GeoParquet",
+  csv: "CSV",
+};
+
+export function countryOf(file: ReleaseFile) {
+  if (file.table === "results") {
+    const code = /^([a-z]{2})(?:-[a-z0-9]+)?_/u.exec(file.part)?.[1];
+    return code?.toUpperCase() ?? null;
+  }
+  if (file.table === "geometry") {
+    const code = /^([a-z]{2})\./u.exec(file.part)?.[1];
+    return code?.toUpperCase() ?? null;
+  }
+  return null;
+}
+
+export const SECTIONS = [
+  "results",
+  "elections",
+  "people",
+  "geography",
+  "provenance",
+  "census",
+  "other",
+] as const;
+
+export type Section = (typeof SECTIONS)[number];
+
+const MEMBERS: Record<Exclude<Section, "other">, ReadonlyArray<string>> = {
+  results: [
+    "results",
+    "result_set",
+    "outcome",
+    "value_locator",
+    "measure",
+    "channel",
+  ],
+  elections: [
+    "election",
+    "contest",
+    "contest_option",
+    "candidacy",
+    "candidacy_nomination",
+    "ballot_question",
+    "ballot_question_text",
+    "electoral_system",
+    "body",
+    "body_size",
+    "office",
+    "seat",
+    "tenure",
+  ],
+  people: [
+    "person",
+    "person_party_membership",
+    "party",
+    "party_affiliation",
+    "party_color",
+    "party_founding",
+    "party_relation",
+    "alliance",
+    "alliance_member",
+  ],
+  geography: [
+    "geometry",
+    "polity",
+    "polity_parent",
+    "polity_relation",
+    "scheme",
+    "boundary_set",
+    "area",
+    "area_code",
+    "area_parent",
+    "area_event",
+    "area_figure",
+    "reporting_unit",
+    "reporting_unit_area",
+  ],
+  provenance: [
+    "source",
+    "citation",
+    "changeset",
+    "entity",
+    "name",
+    "external_id",
+  ],
+  census: [
+    "census_tier",
+    "census_tier_count",
+    "census_class",
+    "census_match",
+    "census_date",
+    "census_world",
+  ],
+};
+
+const SECTION_OF = new Map(
+  Object.entries(MEMBERS).flatMap(([section, tables]) =>
+    tables.map((table, index) => [table, { section, index }] as const),
+  ),
+);
+
+export const sectionOf = (table: string) =>
+  (SECTION_OF.get(table)?.section ?? "other") as Section;
+
+export const tableRank = (table: string) =>
+  SECTIONS.indexOf(sectionOf(table)) * 100 +
+  (SECTION_OF.get(table)?.index ?? 99);
+
+const SECTION_LABELS: Record<Section, () => string> = {
+  results: m.downloads_section_results,
+  elections: m.downloads_section_elections,
+  people: m.downloads_section_people,
+  geography: m.downloads_section_geography,
+  provenance: m.downloads_section_provenance,
+  census: m.downloads_section_census,
+  other: m.downloads_section_other,
+};
+
+export const sectionLabel = (section: Section) => SECTION_LABELS[section]();
+
+const TABLE_NOTES: Record<string, () => string> = {
+  results: m.downloads_table_results,
+  result_set: m.downloads_table_result_set,
+  outcome: m.downloads_table_outcome,
+  value_locator: m.downloads_table_value_locator,
+  measure: m.downloads_table_measure,
+  channel: m.downloads_table_channel,
+  election: m.downloads_table_election,
+  contest: m.downloads_table_contest,
+  contest_option: m.downloads_table_contest_option,
+  candidacy: m.downloads_table_candidacy,
+  candidacy_nomination: m.downloads_table_candidacy_nomination,
+  ballot_question: m.downloads_table_ballot_question,
+  ballot_question_text: m.downloads_table_ballot_question_text,
+  electoral_system: m.downloads_table_electoral_system,
+  body: m.downloads_table_body,
+  body_size: m.downloads_table_body_size,
+  office: m.downloads_table_office,
+  seat: m.downloads_table_seat,
+  tenure: m.downloads_table_tenure,
+  person: m.downloads_table_person,
+  person_party_membership: m.downloads_table_person_party_membership,
+  party: m.downloads_table_party,
+  party_affiliation: m.downloads_table_party_affiliation,
+  party_color: m.downloads_table_party_color,
+  party_founding: m.downloads_table_party_founding,
+  party_relation: m.downloads_table_party_relation,
+  alliance: m.downloads_table_alliance,
+  alliance_member: m.downloads_table_alliance_member,
+  geometry: m.downloads_table_geometry,
+  polity: m.downloads_table_polity,
+  polity_parent: m.downloads_table_polity_parent,
+  polity_relation: m.downloads_table_polity_relation,
+  scheme: m.downloads_table_scheme,
+  boundary_set: m.downloads_table_boundary_set,
+  area: m.downloads_table_area,
+  area_code: m.downloads_table_area_code,
+  area_parent: m.downloads_table_area_parent,
+  area_event: m.downloads_table_area_event,
+  area_figure: m.downloads_table_area_figure,
+  reporting_unit: m.downloads_table_reporting_unit,
+  reporting_unit_area: m.downloads_table_reporting_unit_area,
+  source: m.downloads_table_source,
+  citation: m.downloads_table_citation,
+  changeset: m.downloads_table_changeset,
+  entity: m.downloads_table_entity,
+  name: m.downloads_table_name,
+  external_id: m.downloads_table_external_id,
+  census_tier: m.downloads_table_census_tier,
+  census_tier_count: m.downloads_table_census_tier_count,
+  census_class: m.downloads_table_census_class,
+  census_match: m.downloads_table_census_match,
+  census_date: m.downloads_table_census_date,
+  census_world: m.downloads_table_census_world,
+};
+
+export const tableNote = (table: string) => TABLE_NOTES[table]?.() ?? null;
+
+const TIERS: Record<number, () => string> = {
+  [-1]: m.downloads_tier_none,
+  0: m.downloads_tier_surveyed,
+  1: m.downloads_tier_national,
+  2: m.downloads_tier_history,
+  3: m.downloads_tier_fine,
+  4: m.downloads_tier_subnational,
+  5: m.downloads_tier_local,
+};
+
+const TIER_NOTES: Record<number, () => string> = {
+  [-1]: m.downloads_tier_none_note,
+  0: m.downloads_tier_surveyed_note,
+  1: m.downloads_tier_national_note,
+  2: m.downloads_tier_history_note,
+  3: m.downloads_tier_fine_note,
+  4: m.downloads_tier_subnational_note,
+  5: m.downloads_tier_local_note,
+};
+
+export const tierLabel = (tier: number) =>
+  TIERS[tier]?.() ?? `T${String(tier)}`;
+export const tierTone = (tier: number) =>
+  tier < 0
+    ? "var(--card)"
+    : tier === 0
+      ? "color-mix(in oklab, var(--muted-foreground) 22%, var(--card))"
+      : tier === 1
+        ? "var(--done-half)"
+        : tier === 2
+          ? "var(--done-most)"
+          : tier === 3
+            ? "color-mix(in oklab, var(--yes) 72%, var(--card))"
+            : "var(--yes)";
+export const tierNote = (tier: number) => TIER_NOTES[tier]?.() ?? "";
+
+const GOALS: Record<string, () => string> = {
+  national: m.downloads_goal_national,
+  fine: m.downloads_goal_fine,
+  subnational: m.downloads_goal_subnational,
+  referendums: m.downloads_goal_referendums,
+  ep: m.downloads_goal_ep,
+  local: m.downloads_goal_local,
+  census: m.downloads_goal_census,
+  shapes: m.downloads_goal_shapes,
+};
+
+export const GOAL_ORDER = Object.keys(GOALS);
+export const goalLabel = (goal: string) => GOALS[goal]?.() ?? plain(goal);
+
+const GAPS: Record<string, { label: () => string; note: () => string }> = {
+  known_gap: { label: m.downloads_gap_known, note: m.downloads_gap_known_note },
+  blocked: {
+    label: m.downloads_gap_blocked,
+    note: m.downloads_gap_blocked_note,
+  },
+  not_applicable: {
+    label: m.downloads_gap_inapplicable,
+    note: m.downloads_gap_inapplicable_note,
+  },
+};
+
+export const GAP_ORDER = Object.keys(GAPS);
+export const gapLabel = (code: string) => GAPS[code]?.label() ?? plain(code);
+export const gapNote = (code: string) => GAPS[code]?.note() ?? "";
 
 export function formatOf(file: ReleaseFile): Format {
   if (file.file.endsWith(".csv.gz")) {
@@ -165,18 +415,10 @@ export function groupFiles(files: Array<ReleaseFile>) {
         a.part.localeCompare(b.part, undefined, { numeric: true }),
     );
   }
-  const first = ["results", "geometry", "result_set", "outcome"];
-  return groups.toSorted((a, b) => {
-    const left = first.indexOf(a.table);
-    const right = first.indexOf(b.table);
-    if (left !== -1 || right !== -1) {
-      return (
-        (left === -1 ? first.length : left) -
-        (right === -1 ? first.length : right)
-      );
-    }
-    return a.table.localeCompare(b.table);
-  });
+  return groups.toSorted(
+    (a, b) =>
+      tableRank(a.table) - tableRank(b.table) || a.table.localeCompare(b.table),
+  );
 }
 
 export function sizes(files: Array<ReleaseFile>) {

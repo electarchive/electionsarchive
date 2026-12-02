@@ -2932,7 +2932,6 @@
   "coverage_overview_totals": "Les archives contiennent {elections} élections et {contests} scrutins, de {first} à {last}.",
   "coverage_overview_column_country": "Pays",
   "coverage_overview_column_span": "Années dans les archives",
-  "coverage_overview_how": "Méthode de calcul",
   "coverage_overview_explain_count": "La liste officielle de chaque pays s'appuie sur les textes de loi, les commissions électorales et les offices statistiques cités sur sa page. Les archives ne déterminent jamais elles-mêmes ce qui figure sur cette liste.",
   "coverage_overview_explain_gaps": "Lorsqu'il n'existe pas de liste officielle pour un type d'élection ou une période, la page du pays l'indique, sans rien supposer.",
   "coverage_level_br_president": "Élections présidentielles",
@@ -3055,6 +3054,82 @@
   "coverage_unsurveyed": "Pas encore recensés",
   "coverage_unsurveyed_hint": "Ces pays et territoires élisent leurs propres gouvernements, mais leur recensement électoral n’a pas commencé : l’archive ne sait donc pas encore quelles élections elle devrait contenir. Chacun indique les élections que l’archive contient déjà.",
   "coverage_unsurveyed_held": "Élections dans l’archive : {elections}",
+  "coverage_status_held": "Avec résultats",
+  "coverage_status_queued": "En cours de chargement",
+  "coverage_status_open": "Non commencé",
+  "coverage_status_blocked": "Bloqué",
+  "coverage_headline": "Les archives contiennent des résultats pour {held} des {total} types d'élection organisés dans {countries} pays.",
+  "coverage_headline_note": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Un type d'élection a des résultats dès que les archives contiennent l'un de ses scrutins. « Bloqué » signifie qu'une source existe, mais que les archives ne peuvent pas encore y accéder. {countText} autre type d'élection est hors périmètre et n'est pas compté ici.",
+        "countPlural=many": "Un type d'élection a des résultats dès que les archives contiennent l'un de ses scrutins. « Bloqué » signifie qu'une source existe, mais que les archives ne peuvent pas encore y accéder. {countText} autres types d'élection sont hors périmètre et ne sont pas comptés ici.",
+        "countPlural=*": "Un type d'élection a des résultats dès que les archives contiennent l'un de ses scrutins. « Bloqué » signifie qu'une source existe, mais que les archives ne peuvent pas encore y accéder. {countText} autres types d'élection sont hors périmètre et ne sont pas comptés ici."
+      }
+    }
+  ],
+  "coverage_spec_countries": "Pays et territoires",
+  "coverage_spec_surveyed": "Recensés",
+  "coverage_spec_contests": "Scrutins",
+  "coverage_spec_updated": "Mise à jour",
+  "coverage_spec_release": "Niveaux de la version",
+  "coverage_tiers_title": "Où en est chaque pays",
+  "coverage_tiers_release": "Niveaux selon la version {version}.",
+  "coverage_tiers_filter": "Sélectionnez un niveau pour n'afficher que ses pays ci-dessous.",
+  "coverage_target": "La prochaine version, {version}, vise à faire passer {countries} au niveau {tier}.",
+  "coverage_world_title": "Tous les pays en un coup d'œil",
+  "coverage_world_lede": "Chaque case représente un pays ou un territoire qui organise ses propres élections. Survolez une case pour voir ses chiffres. Sélectionnez-la pour ouvrir la page de couverture du pays.",
+  "coverage_world_label": "Pays et territoires, classés par avancement",
+  "coverage_world_tile": "{name}, {tier}",
+  "coverage_world_by_tier": "Niveau",
+  "coverage_world_by_kinds": "Types d'élection",
+  "coverage_world_color": "Colorer les cases selon",
+  "coverage_world_held": "Résultats disponibles",
+  "coverage_world_queued": "Chargement en cours",
+  "coverage_world_missing": "Non commencé ou bloqué",
+  "coverage_world_unsurveyed": "Les élections de ce pays n'ont pas encore été recensées dans les archives.",
+  "coverage_kinds_held": "{held} sur {total}",
+  "coverage_col_elections": "Élections",
+  "coverage_col_kinds": "Types avec résultats",
+  "coverage_table_title": "Pays par pays",
+  "coverage_find": "Rechercher un pays",
+  "coverage_scope_label": "Afficher",
+  "coverage_scope_all": "Tous",
+  "coverage_scope_surveyed": "Recensés",
+  "coverage_tier_clear": "Retirer le filtre de niveau",
+  "coverage_showing": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} pays",
+        "countPlural=many": "{countText} pays",
+        "countPlural=*": "{countText} pays"
+      }
+    }
+  ],
+  "coverage_sort_by": "Trier par {column}",
+  "coverage_none_match": "Aucun pays ne correspond.",
+  "coverage_standing_title": "Situation",
+  "coverage_standing_lede": "{country} : niveaux de complétude atteints dans les archives, à la version {version}. Un pays atteint un niveau lorsque ses données passent les contrôles de ce niveau. Chaque niveau exige tous les niveaux inférieurs.",
+  "coverage_standing_reached": "Atteint",
+  "coverage_standing_next": "Prochain",
+  "coverage_standing_later": "Plus tard",
+  "coverage_standing_target": "Objectif de la version {version}",
+  "coverage_standing_missing": "Reste à faire",
+  "coverage_standing_none": "Aucun niveau pour l'instant : les archives ne répertorient pas encore toutes les élections de ce pays.",
+  "coverage_goal_progress": "Terminé : {done} sur {total}",
+  "coverage_goal_latest": "Dernières élections nationales",
   "map_no_results": "Aucun résultat disponible pour ce scrutin",
   "map_missing_title": "Aucune carte pour ce scrutin",
   "map_missing_places": "Les archives ne contiennent pas les limites de type « {noun} » ; ces résultats ne peuvent donc pas être tracés sur une carte. Le tableau ci-dessous les présente par {noun}.",
@@ -4699,8 +4774,6 @@
   "downloads_not_latest_link": "Voir la dernière version ({version})",
   "downloads_contents_nav": "Sur cette page",
   "downloads_contents": "Contenu",
-  "downloads_lead_label": "résultats d'élections",
-  "downloads_lead_span": "de {first} à {last}",
   "downloads_delta_title": "Variation depuis la version {version}",
   "downloads_delta_head": "Évolution depuis {version}",
   "downloads_span_line": "Élections de {first} à {last}.",
@@ -4743,7 +4816,6 @@
   "downloads_country_open": "Voir {country}",
   "downloads_worldwide": "Monde entier",
   "downloads_other": "Autres",
-  "downloads_breakdown": "Par type",
   "downloads_shapes": "Limites",
   "downloads_shapes_lede": "Contours des territoires pour lesquels des résultats sont publiés, classés par découpage. Quand les limites d'un territoire ont changé, chaque version a son propre contour.",
   "downloads_col_boundaries": "Découpage",
@@ -4800,20 +4872,12 @@
   "downloads_change_edit": "Modifications",
   "downloads_change_release": "Versions",
   "downloads_files": "Fichiers",
-  "downloads_files_lede": "Chaque table est fournie en Parquet et en CSV compressé avec gzip. Les fichiers sont répartis par lot de licences et, pour les résultats, par pays. Les limites sont fournies uniquement en GeoParquet. Chaque lien ci-dessous reste sur ce site et redirige vers le fichier sur GitHub.",
-  "downloads_sizes_caption": "Taille des téléchargements par lot de licence et par format",
-  "downloads_col_bundle": "Lot",
-  "downloads_col_total": "Total",
   "downloads_shared": "Fichiers communs",
   "downloads_shared_sql": "Script DuckDB qui ouvre chaque fichier Parquet sous forme de vue",
   "downloads_shared_sums": "Somme de contrôle SHA-256 de chaque fichier",
   "downloads_shared_manifest": "Liste des fichiers : table, paquet, lignes, taille et somme de contrôle",
   "downloads_shared_attribution": "Les sources et la mention demandée par chaque licence",
   "downloads_shared_gaps": "Toutes les lacunes connues des archives, avec leur motif et les sources consultées",
-  "downloads_tables": "Tables",
-  "downloads_filter": "Filtre",
-  "downloads_filter_placeholder": "Table, pays ou fichier",
-  "downloads_files_none": "Aucun fichier ne correspond.",
   "downloads_rows": [
     {
       "declarations": [
@@ -4891,6 +4955,272 @@
   "downloads_formula_referendum": "Référendum",
   "downloads_question_counter_proposal": "Contre-projet",
   "downloads_question_tie_break": "Question subsidiaire",
+  "downloads_build_title": "Composer un téléchargement",
+  "downloads_build_lede": "Choisissez les tables, les pays, le format et les licences dont vous avez besoin. Vous obtenez une commande qui récupère exactement ces fichiers, avec les sommes de contrôle et le script DuckDB.",
+  "downloads_build_tables": "Tables",
+  "downloads_build_all": "Tout cocher",
+  "downloads_build_none": "Tout décocher",
+  "downloads_build_countries": "Pays",
+  "downloads_build_countries_note": "Les résultats et les contours sont découpés par pays. Les autres tables couvrent le monde entier. Elles sont donc toujours fournies complètes.",
+  "downloads_build_all_countries": "Tous les pays",
+  "downloads_build_chosen": "Pays sélectionnés",
+  "downloads_build_remove": "Retirer {country}",
+  "downloads_build_country_search": "Rechercher un pays",
+  "downloads_build_no_country": "Aucun pays ne correspond.",
+  "downloads_build_format": "Format",
+  "downloads_build_both": "Les deux",
+  "downloads_build_format_note": "Les fichiers Parquet sont plus légers et conservent les types de colonnes. Les fichiers CSV sont compressés avec gzip. Les contours ne sont fournis qu'au format GeoParquet.",
+  "downloads_build_license": "Lots par licence",
+  "downloads_build_selection": "Votre téléchargement",
+  "downloads_build_tally": "{files} fichiers, {rows} lignes",
+  "downloads_build_empty": "Aucune table n'est sélectionnée. Choisissez au moins une table.",
+  "downloads_build_tool": "Outil de téléchargement",
+  "downloads_build_gh": "GitHub CLI",
+  "downloads_build_copy": "Copier la commande",
+  "downloads_build_save": "Enregistrer les URL",
+  "downloads_build_shared_note": "La commande récupère aussi {files}.",
+  "downloads_build_reset": "Réinitialiser les choix",
+  "downloads_build_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} fichier dans cette sélection",
+        "countPlural=many": "{countText} fichiers dans cette sélection",
+        "countPlural=*": "{countText} fichiers dans cette sélection"
+      }
+    }
+  ],
+  "downloads_changes_busiest": "Pipelines les plus actifs",
+  "downloads_changes_changesets": "Lots de modifications publiés",
+  "downloads_changes_result_sets": "Jeux de résultats",
+  "downloads_changes_superseding": "Jeux de résultats qui en remplacent d'autres",
+  "downloads_changes_pipelines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Les 10 premiers sur {countText} pipeline",
+        "countPlural=many": "Les 10 premiers sur {countText} pipelines",
+        "countPlural=*": "Les 10 premiers sur {countText} pipelines"
+      }
+    }
+  ],
+  "downloads_changes_tiers": "Pays ayant changé de palier",
+  "downloads_col_tier": "Niveau",
+  "downloads_commit": "Commit du code",
+  "downloads_country_download": "Télécharger {country}",
+  "downloads_country_gaps": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} lacune connue",
+        "countPlural=many": "{countText} lacunes connues",
+        "countPlural=*": "{countText} lacunes connues"
+      }
+    }
+  ],
+  "downloads_dictionary": "Tables",
+  "downloads_dictionary_lede": "Toutes les tables de la version, regroupées par sujet. Les tables se réfèrent les unes aux autres par identifiant. Le fichier electionsarchive.sql les ouvre toutes sous forme de vues DuckDB.",
+  "downloads_dictionary_split": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Répartition par pays : {countText} pays.",
+        "countPlural=many": "Répartition par pays : {countText} pays.",
+        "countPlural=*": "Répartition par pays : {countText} pays."
+      }
+    }
+  ],
+  "downloads_dictionary_parts": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "En {countText} partie.",
+        "countPlural=many": "En {countText} de parties.",
+        "countPlural=*": "En {countText} parties."
+      }
+    }
+  ],
+  "downloads_format_version": "Version du format",
+  "downloads_from_code": "Depuis le code",
+  "downloads_gap_known": "Lacunes connues",
+  "downloads_gap_known_note": "Toutes les sources ont été consultées. Aucune ne contient ces données.",
+  "downloads_gap_blocked": "Bloqué",
+  "downloads_gap_blocked_note": "Une source existe, mais les archives ne peuvent pas encore y accéder.",
+  "downloads_gap_inapplicable": "Sans objet",
+  "downloads_gap_inapplicable_note": "Ce niveau de détail n'existe pas pour ce territoire. Il n'y a donc rien à collecter.",
+  "downloads_gaps": "Lacunes connues",
+  "downloads_gaps_lede": "Ce qui manque dans les archives, et pourquoi. Chaque lacune occupe une ligne de gaps.csv, avec son motif, les sources vérifiées et la date de la dernière vérification.",
+  "downloads_gaps_by_country": "Par pays",
+  "downloads_gaps_coverage": "Voir la couverture de chaque pays",
+  "downloads_gaps_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} ligne, avec les motifs et les sources",
+        "countPlural=many": "{countText} lignes, avec les motifs et les sources",
+        "countPlural=*": "{countText} lignes, avec les motifs et les sources"
+      }
+    }
+  ],
+  "downloads_goal_national": "Élections nationales",
+  "downloads_goal_fine": "Niveau le plus fin",
+  "downloads_goal_subnational": "États et régions",
+  "downloads_goal_referendums": "Référendums",
+  "downloads_goal_ep": "Parlement européen",
+  "downloads_goal_local": "Élections locales",
+  "downloads_goal_census": "Calendrier électoral",
+  "downloads_goal_shapes": "Contours cartographiques",
+  "downloads_goal_done": "Avancement : {done} sur {total}",
+  "downloads_kind_rc": "Version candidate",
+  "downloads_kind_stable": "Version stable",
+  "downloads_levels_title": "Niveaux de détail",
+  "downloads_levels_lede": "Les types d'élection et de scrutin présents dans cette version, le mode de décompte des voix et les découpages qui servent à cartographier les résultats.",
+  "downloads_overview": "Vue d'ensemble",
+  "downloads_previous": "Version précédente",
+  "downloads_section_results": "Résultats",
+  "downloads_section_elections": "Élections, scrutins et fonctions",
+  "downloads_section_people": "Personnes et partis",
+  "downloads_section_geography": "Lieux et limites",
+  "downloads_section_provenance": "Sources et historique",
+  "downloads_section_census": "Référentiel de couverture",
+  "downloads_section_other": "Autres",
+  "downloads_shape_sets": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} découpage",
+        "countPlural=many": "{countText} découpages",
+        "countPlural=*": "{countText} découpages"
+      }
+    }
+  ],
+  "downloads_shared_changes": "Changements depuis la version précédente, par chaîne de traitement et par pays",
+  "downloads_sort_tier": "Palier",
+  "downloads_strip_hint": "Sélectionnez un pays pour télécharger ses fichiers.",
+  "downloads_strip_pick": "{country} : {count} résultats. Télécharger les fichiers de ce pays.",
+  "downloads_strip_rest": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} autre pays",
+        "countPlural=many": "{countText} autres pays",
+        "countPlural=*": "{countText} autres pays"
+      }
+    }
+  ],
+  "downloads_strip_title": "Résultats par pays : {count}",
+  "downloads_tier_none": "Pas encore recensé",
+  "downloads_tier_none_note": "Les archives ne recensent pas encore toutes les élections de ce pays.",
+  "downloads_tier_surveyed": "Recensé",
+  "downloads_tier_surveyed_note": "Toutes les élections du pays sont recensées. La collecte a commencé.",
+  "downloads_tier_national": "National",
+  "downloads_tier_national_note": "Résultats des dernières élections nationales.",
+  "downloads_tier_history": "Historique national",
+  "downloads_tier_history_note": "Résultats de toutes les élections nationales depuis la première.",
+  "downloads_tier_fine": "Niveau le plus fin",
+  "downloads_tier_fine_note": "Résultats jusqu'aux plus petites unités publiées par les autorités.",
+  "downloads_tier_subnational": "Infranational",
+  "downloads_tier_subnational_note": "États et régions, référendums et élections au Parlement européen.",
+  "downloads_tier_local": "Local",
+  "downloads_tier_local_note": "Également les élections locales.",
+  "downloads_tier_next": "Ce qu'il manque pour {tier}",
+  "downloads_tier_provisional": "Provisoire",
+  "downloads_tiers_title": "Paliers de complétude",
+  "downloads_tiers_lede": "Un pays atteint un niveau lorsque ses données passent les contrôles de ce niveau et qu'un échantillon a été vérifié à la main. Chaque niveau s'appuie sur les niveaux inférieurs.",
+  "downloads_watermark": "Dernière modification incluse",
+  "downloads_table_results": "Tous les décomptes de voix. Chaque ligne correspond à une option, une unité de résultats, une mesure et un mode de vote dans un jeu de résultats.",
+  "downloads_table_result_set": "Un décompte d'un scrutin à une étape donnée (provisoire ou certifié, par exemple), avec sa source.",
+  "downloads_table_outcome": "Ce que l'autorité a proclamé pour chaque option ou candidat : élu, éliminé, adopté, sièges obtenus, etc.",
+  "downloads_table_value_locator": "La page et l'emplacement, dans un document numérisé, où chaque nombre a été relevé.",
+  "downloads_table_measure": "Codes indiquant ce que compte un nombre : voix, électeurs inscrits, bulletins blancs, etc.",
+  "downloads_table_channel": "Codes indiquant le mode de vote : le jour du scrutin, par anticipation, par correspondance, etc.",
+  "downloads_table_election": "Une consultation électorale, avec sa date et l'entité politique qui l'organise.",
+  "downloads_table_contest": "Une décision unique au sein d'une élection : un poste, un ensemble de sièges ou une question soumise au vote.",
+  "downloads_table_contest_option": "Une ligne du bulletin de vote : un candidat, une liste de candidats ou une réponse à une question.",
+  "downloads_table_candidacy": "La place d'une personne sur une ligne du bulletin, avec son rang sur la liste et sa qualité de sortant.",
+  "downloads_table_candidacy_nomination": "L'investiture d'un candidat par un parti, y compris les investitures croisées.",
+  "downloads_table_ballot_question": "Une question de référendum ou d'initiative populaire, et son type.",
+  "downloads_table_ballot_question_text": "Le libellé d'une question soumise au vote, dans chaque langue où il a été imprimé.",
+  "downloads_table_electoral_system": "Les règles qui ont déterminé l'issue d'un scrutin : formule, seuils électoraux et taille des circonscriptions.",
+  "downloads_table_body": "Une assemblée, comme un parlement ou un conseil.",
+  "downloads_table_body_size": "La taille déclarée d'une assemblée au fil du temps.",
+  "downloads_table_office": "Une fonction élective, comme président, maire ou gouverneur.",
+  "downloads_table_seat": "Un siège dans une assemblée, ou une fonction.",
+  "downloads_table_tenure": "Un mandat dans une fonction ou une assemblée, avec ses dates de début et de fin.",
+  "downloads_table_person": "Un candidat ou un élu, avec les seuls faits publiés par des sources.",
+  "downloads_table_person_party_membership": "L'appartenance d'une personne à un parti au fil du temps.",
+  "downloads_table_party": "Un parti politique.",
+  "downloads_table_party_affiliation": "L'appartenance d'un parti à un groupe plus large, comme un parti européen.",
+  "downloads_table_party_color": "Les couleurs d'un parti, avec leurs sources.",
+  "downloads_table_party_founding": "La date et les circonstances de la fondation d'un parti.",
+  "downloads_table_party_relation": "La filiation des partis : scissions, fusions et changements de nom.",
+  "downloads_table_alliance": "Une alliance électorale ou une liste commune.",
+  "downloads_table_alliance_member": "Les partis membres d'une alliance.",
+  "downloads_table_geometry": "Contours des limites au format GeoParquet, un par lieu et par date de découpage.",
+  "downloads_table_polity": "Un gouvernement ou une institution qui organise des élections, des pays aux districts scolaires.",
+  "downloads_table_polity_parent": "Quelle entité politique se trouve dans quelle autre.",
+  "downloads_table_polity_relation": "Les autres liens entre entités politiques, comme leurs successeurs et prédécesseurs.",
+  "downloads_table_scheme": "Une famille de lieux, par exemple les comtés ou les sections électorales.",
+  "downloads_table_boundary_set": "Une famille de lieux avec ses limites à une date donnée.",
+  "downloads_table_area": "Un lieu pour lequel des résultats sont publiés : district, commune, bureau de vote ou autre zone.",
+  "downloads_table_area_code": "Codes officiels des lieux, par exemple ceux du recensement ou de la commission électorale.",
+  "downloads_table_area_parent": "Quel lieu se trouve dans quel autre.",
+  "downloads_table_area_event": "Quand les limites d'un lieu ont changé, ou quand des lieux ont fusionné ou se sont scindés.",
+  "downloads_table_area_figure": "Chiffres datés sur un lieu, par exemple sa population.",
+  "downloads_table_reporting_unit": "Un lieu où les voix ont été dépouillées et communiquées.",
+  "downloads_table_reporting_unit_area": "Les lieux auxquels appartient chaque unité de résultats.",
+  "downloads_table_source": "Chaque source utilisée par les archives, avec son éditeur, son adresse et sa licence.",
+  "downloads_table_citation": "Quelle source appuie quel enregistrement.",
+  "downloads_table_changeset": "Chaque lot de modifications des archives, avec la chaîne de traitement qui l'a produit et sa date de publication.",
+  "downloads_table_entity": "L'identité et le type de chaque enregistrement, communs à toutes les tables.",
+  "downloads_table_name": "Noms des enregistrements dans toutes les langues et écritures, avec les dates des changements de nom.",
+  "downloads_table_external_id": "Identifiants dans d'autres systèmes, par exemple Wikidata.",
+  "downloads_table_census_tier": "Les niveaux de gouvernement de chaque entité politique.",
+  "downloads_table_census_tier_count": "Le nombre de gouvernements à chaque niveau.",
+  "downloads_table_census_class": "Les catégories d'élections organisées par chaque entité politique.",
+  "downloads_table_census_match": "La catégorie d'élection de chaque scrutin.",
+  "downloads_table_census_date": "Les dates d'élection attendues par les archives pour chaque catégorie.",
+  "downloads_table_census_world": "Pour chaque pays : élections propres, élections au sein d'un autre pays, ou aucune élection.",
   "settings_account_title": "Compte",
   "settings_account_lede": "Modifiez votre adresse e-mail ou votre mot de passe, ou supprimez votre compte.",
   "settings_cancel": "Annuler",
