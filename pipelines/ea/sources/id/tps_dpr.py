@@ -307,7 +307,7 @@ def _build(
         id=source,
         kind="compendium",
         publisher=PUBLISHER,
-        title=TITLE,
+        title=f"{TITLE}, Indonesia 2019 House of Representatives",
         url=DOI,
         license="CC0-1.0",
         license_url="https://creativecommons.org/publicdomain/zero/1.0/",

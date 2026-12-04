@@ -160,7 +160,7 @@ def registry() -> Package:
         id=SOURCE_ID,
         kind="compendium",
         publisher=PUBLISHER,
-        title=TITLE,
+        title=f"{TITLE}, North Macedonia",
         url=DOI,
         license="CC0-1.0",
         license_url="https://creativecommons.org/publicdomain/zero/1.0/",

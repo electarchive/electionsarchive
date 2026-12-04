@@ -160,13 +160,14 @@ def emit() -> Path:
         )
         indonesia = cs.polity("ID")
         cs.add("scheme", code="id.tps", polity_id=indonesia, kind="precinct", rank=3, noun="polling station")
-        source = cs.source(PUBLISHER, f"{TITLE}, Indonesia 2019 president")
+        title = f"{TITLE}, Indonesia 2019 president"
+        source = cs.source(PUBLISHER, title)
         cs.add(
             "source",
             id=source,
             kind="compendium",
             publisher=PUBLISHER,
-            title=TITLE,
+            title=title,
             url=DOI,
             license="CC0-1.0",
             license_url="https://creativecommons.org/publicdomain/zero/1.0/",
