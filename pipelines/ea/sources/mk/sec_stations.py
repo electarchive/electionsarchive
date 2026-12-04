@@ -27,6 +27,7 @@ import polars as pl
 
 from ea import package, raw
 from ea.package import Package
+from ea.sources.id.tps_pilpres import CITATION, DOI, PUBLISHER, TITLE
 from ea.sources.mk import sec, sec_president
 
 SOURCE = "mk.sec_stations"
@@ -157,16 +158,16 @@ def registry() -> Package:
     p.add(
         "source",
         id=SOURCE_ID,
-        kind="official_body",
-        publisher="Државна изборна комисија",
-        title="Results by polling station of the Assembly and presidential elections",
-        url="https://www.sec.mk/",
-        license="No license stated; published by the State Election Commission for public use",
-        attribution="Државна изборна комисија на Република Северна Македонија",
-        notes="The Commission's counts by polling station, as carried in the compilation of small-area election "
-        "returns by Noah Dasanaike (Harvard), version 1.4, which is cited as the file each result set comes from. "
-        "The compilation carries each station's list or candidate votes, its valid votes, and where known its "
-        "registered voters; it carries no invalid ballots.",
+        kind="compendium",
+        publisher=PUBLISHER,
+        title=TITLE,
+        url=DOI,
+        license="CC0-1.0",
+        license_url="https://creativecommons.org/publicdomain/zero/1.0/",
+        attribution=CITATION,
+        notes="The North Macedonia file, version 1.4. Upstream: Државна изборна комисија на Република Северна "
+        "Македонија, whose counts by polling station it carries with each station's list or candidate votes, its "
+        "valid votes, and where known its registered voters; it carries no invalid ballots.",
     )
     artifact = raw.cached(SOURCE, FILE)
     p.artifact(artifact, SOURCE_ID)

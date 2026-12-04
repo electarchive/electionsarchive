@@ -840,10 +840,10 @@ def emit() -> Path:
                     if year == 2004 and COUNTIES["KANE"][0] in loaded[year]
                     else ""
                 )
-                + "Every other county is the State Board of Elections' county total. "
+                + "Every other county is the State Board of Elections' county total."
                 + (
-                    "The precinct figures add up to a different vote total than the State Board reports for "
-                    f"{'these counties' if len(gaps) > 1 else 'this county'}: {'; '.join(gaps)}. "
+                    " The precinct figures add up to a different vote total than the State Board reports for "
+                    f"{'these counties' if len(gaps) > 1 else 'this county'}: {'; '.join(gaps)}."
                     if gaps
                     else ""
                 )
@@ -860,7 +860,7 @@ def emit() -> Path:
                         note_id=note,
                         entity_id=result_set,
                         body_md=text,
-                        reason="the caveat was rewritten for the added county canvasses",
+                        reason="the caveat was rewritten",
                     )
             if all(text != body for _, text in held):
                 cs.add("note", entity_id=result_set, kind="caveat", body_md=body)

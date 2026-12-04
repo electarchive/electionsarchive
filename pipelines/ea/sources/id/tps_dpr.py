@@ -9,7 +9,7 @@ from ea.package import NAMESPACE, Package
 from ea.sources.id import big, dapil_dpr
 from ea.sources.id.kpu_dpr import NATIONAL
 from ea.sources.id.kpu_pilpres import PROVINCES
-from ea.sources.id.tps_pilpres import CACHE, DOI, RENAMED, SPLIT, URL, _bare
+from ea.sources.id.tps_pilpres import CACHE, CITATION, DOI, PUBLISHER, RENAMED, SPLIT, TITLE, URL, _bare
 from ea.store import DATA
 
 SOURCE = "id.tps_dpr"
@@ -306,12 +306,13 @@ def _build(
         "source",
         id=source,
         kind="compendium",
-        publisher="Noah Dasanaike",
-        title="Indonesia 2019 House of Representatives election by polling station, Harvard Dataverse",
+        publisher=PUBLISHER,
+        title=TITLE,
         url=DOI,
         license="CC0-1.0",
         license_url="https://creativecommons.org/publicdomain/zero/1.0/",
-        notes="Upstream: Komisi Pemilihan Umum Republik Indonesia.",
+        attribution=CITATION,
+        notes="The 2019 Indonesia file. Upstream: Komisi Pemilihan Umum Republik Indonesia.",
     )
     p.artifact(raw.cached(CACHE, URL), source)
     regulation = p.id("source", "pkpu-6-2023")

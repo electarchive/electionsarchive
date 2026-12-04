@@ -16,6 +16,13 @@ PARSED = DATA / "parsed" / SOURCE
 CACHE = SOURCE
 URL = "https://storage.googleapis.com/sage-archive/parquet/country=Indonesia/year=2019/part-0.parquet"
 DOI = "https://doi.org/10.7910/DVN/YGJR1L"
+PUBLISHER = "Noah Dasanaike, Harvard University"
+TITLE = "The Small-Area Global Elections (SAGE) Dataset"
+CITATION = (
+    "Dasanaike, Noah. The Small-Area Global Elections (SAGE) Dataset. Harvard Dataverse, "
+    "https://doi.org/10.7910/DVN/YGJR1L (2026). Dasanaike, Noah. \u201cThe Small-Area Global Elections (SAGE) "
+    "Dataset.\u201d Scientific Data (2026)."
+)
 DAY = date(2019, 4, 17)
 CONTEST = f"{DAY}:presiden"
 TICKETS = {"WIDODO, Joko": 1, "SUBIANTO, Prabowo": 2}
@@ -33,14 +40,15 @@ NOTE = (
     "from the 2019 Indonesia file of the dataset cited as this set's source, which names the Komisi Pemilihan Umum "
     "as its upstream and gives no per-file URL or retrieval date. The stations' votes sum to {votes:,} against the "
     "{official:,} that KPU's certificate declares, so {missing:,} votes are missing, and there are no abroad "
-    "stations. the dataset's registered voters (which sum to {registered:,}, against the certificate's 192,770,611) are not "
-    "stored, and its valid-vote totals equal the two tickets' sum at every station, so none is added. Station "
-    "codes are the dataset's own sequence numbers, not KPU identifiers. The names are the dataset's. Points are the dataset's geocodes "
-    "of the village name, not surveyed locations, and are blank where it has none. Each station is placed in "
-    "the village (BIG, 2026 boundaries) whose regency, district, and village names match the dataset's, or whose regency "
-    "and village names match when that is unique: {villages:,} stations; {regencies:,} more sit in their regency "
-    "only, and {provinces:,} (most of Jawa Timur, where the dataset gives no names) in their province. This is a supplement to the "
-    "official provincial set, never the default, and carries no seats or winners."
+    "stations. The dataset's registered voters (which sum to {registered:,}, against the certificate's 192,770,611) "
+    "are not stored, and its valid-vote totals equal the two tickets' sum at every station, so none is added. "
+    "Station codes are the dataset's own sequence numbers, not KPU identifiers, and the names are the dataset's. "
+    "Points are its geocodes of the village name, not surveyed locations, and are blank where it has none. Each "
+    "station is placed in the village (BIG, 2026 boundaries) whose regency, district, and village names match the "
+    "dataset's, or whose regency and village names match when that is unique: {villages:,} stations; {regencies:,} "
+    "more sit in their regency only, and {provinces:,} (most of Jawa Timur, where the dataset gives no names) in "
+    "their province. This is a supplement to the official provincial set, never the default, and carries no seats "
+    "or winners."
 )
 
 
@@ -152,16 +160,17 @@ def emit() -> Path:
         )
         indonesia = cs.polity("ID")
         cs.add("scheme", code="id.tps", polity_id=indonesia, kind="precinct", rank=3, noun="polling station")
-        source = cs.source("Noah Dasanaike, Harvard University", "The Small-Area Global Elections (SAGE) Dataset, Indonesia 2019 president")
+        source = cs.source(PUBLISHER, f"{TITLE}, Indonesia 2019 president")
         cs.add(
             "source",
             id=source,
             kind="compendium",
-            publisher="Noah Dasanaike, Harvard University",
-            title="The Small-Area Global Elections (SAGE) Dataset",
+            publisher=PUBLISHER,
+            title=TITLE,
             url=DOI,
             license="CC0-1.0",
             license_url="https://creativecommons.org/publicdomain/zero/1.0/",
+            attribution=CITATION,
             notes="The 2019 Indonesia file. Upstream: Komisi Pemilihan Umum Republik Indonesia.",
         )
         cs.artifact(raw.cached(CACHE, URL), source)
