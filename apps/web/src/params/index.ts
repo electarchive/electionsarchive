@@ -3,8 +3,9 @@ import { BOARD_POLITIES } from "../lib/live/boards.ts";
 import { PROJECTS } from "../lib/projects.ts";
 
 const directions = ["indelible", "tally", "chamber"] as const;
-const CALVER = /^\d{4}\.\d{2}(?:\.\d{2})?$/u;
-const TWIN = /^\d{4}\.\d{2}(?:\.\d{2})?\.(?:md|json)$/u;
+const CALVER = /^\d{4}\.(?:0[1-9]|1[0-2])(?:\.[1-9]\d*)?(?:-rc\.[1-9]\d*)?$/u;
+const TWIN =
+  /^\d{4}\.(?:0[1-9]|1[0-2])(?:\.[1-9]\d*)?(?:-rc\.[1-9]\d*)?\.(?:md|json)$/u;
 
 export const params = defineParams({
   direction: (param) => directions.find((direction) => direction === param),

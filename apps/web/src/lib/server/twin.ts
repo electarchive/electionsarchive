@@ -657,7 +657,7 @@ export async function twin(
   }
   const varies = asked == null ? "Accept, User-Agent" : "Accept";
   if (
-    /^\/(?:agents|recent|changelog|downloads(?:\/\d{4}\.\d{2}(?:\.\d{2})?)?)$/.test(
+    /^\/(?:agents|recent|changelog|downloads(?:\/\d{4}\.(?:0[1-9]|1[0-2])(?:\.[1-9]\d*)?(?:-rc\.[1-9]\d*)?)?)$/.test(
       url.pathname,
     )
   ) {
