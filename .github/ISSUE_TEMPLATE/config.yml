@@ -4,5 +4,5 @@ contact_links:
     url: https://www.electionsarchive.com
     about: Open the page with the mistake, choose Edit, and cite your source.
   - name: Report a vulnerability
-    url: https://github.com/electarchive/electionsarchive/security/advisories/new
+    url: https://github.com/firatciftci/electionsarchive/security/advisories/new
     about: Report security issues privately, not in a public issue.

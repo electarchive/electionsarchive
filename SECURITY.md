@@ -1,6 +1,6 @@
 # Security
 
-Report vulnerabilities privately through GitHub: open the repository's [Security tab](https://github.com/electarchive/electionsarchive/security) and choose **Report a vulnerability**. Please don't open a public issue, pull request, or discussion about it.
+Report vulnerabilities privately through GitHub: open the repository's [Security tab](https://github.com/firatciftci/electionsarchive/security) and choose **Report a vulnerability**. Please don't open a public issue, pull request, or discussion about it.
 
 Include what you found, where (a URL, an API route, an MCP tool, or a file and line), the steps to reproduce it, and what an attacker could do with it. We'll reply in the advisory, keep you posted while we fix it, and credit you when the fix ships unless you'd rather we didn't.
 

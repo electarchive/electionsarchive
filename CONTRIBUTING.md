@@ -2,8 +2,8 @@
 
 Thanks for helping. There are three ways in, and each has its own path:
 
-- **A wrong number, name, or shape on the site.** Open a [data error issue](https://github.com/electarchive/electionsarchive/issues/new?template=data-error.yml). Link the page and a source that shows the right value.
-- **A source we don't have yet.** Open a [new source issue](https://github.com/electarchive/electionsarchive/issues/new?template=new-source.yml) before writing a pipeline, so we can tell you whether it is already planned or partly loaded. Then read [docs/pipelines.md](docs/pipelines.md).
+- **A wrong number, name, or shape on the site.** Open a [data error issue](https://github.com/firatciftci/electionsarchive/issues/new?template=data-error.yml). Link the page and a source that shows the right value.
+- **A source we don't have yet.** Open a [new source issue](https://github.com/firatciftci/electionsarchive/issues/new?template=new-source.yml) before writing a pipeline, so we can tell you whether it is already planned or partly loaded. Then read [docs/pipelines.md](docs/pipelines.md).
 - **Code.** Bug fixes and small improvements can go straight to a pull request. For anything larger, such as a new page, a schema change, or a new API surface, open an issue first and describe the change.
 
 ## Set up

@@ -42,7 +42,7 @@ curl https://electionsarchive.com/us/2024-11-05-general/president.md
 Install the skill, which teaches an agent the archive's data model, its addresses, and its tools:
 
 ```bash
-npx skills add electarchive/electionsarchive
+npx skills add firatciftci/electionsarchive
 ```
 
 Or connect the MCP server at `https://electionsarchive.com/mcp`, which speaks streamable HTTP. In Claude Code:
@@ -73,7 +73,7 @@ The archive is a SvelteKit app over one Postgres and PostGIS database, which Pyt
 
 ## Contribute
 
-To fix a wrong number, name, or boundary, open a [data error issue](https://github.com/electarchive/electionsarchive/issues/new?template=data-error.yml) and cite a source that shows the right value. To suggest a source the archive doesn't have yet, open a [new source issue](https://github.com/electarchive/electionsarchive/issues/new?template=new-source.yml). Code comes in through pull requests, as described in [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as described in [SECURITY.md](SECURITY.md).
+To fix a wrong number, name, or boundary, open a [data error issue](https://github.com/firatciftci/electionsarchive/issues/new?template=data-error.yml) and cite a source that shows the right value. To suggest a source the archive doesn't have yet, open a [new source issue](https://github.com/firatciftci/electionsarchive/issues/new?template=new-source.yml). Code comes in through pull requests, as described in [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License and citation
 

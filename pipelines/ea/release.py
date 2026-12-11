@@ -24,7 +24,7 @@ from ea.store import DATA, checkout, connect
 RELEASES = DATA / "releases"
 DATAVERSE = INPUTS / "dataverse.json"
 VERSION = re.compile(r"^\d{4}\.(0[1-9]|1[0-2])(\.[1-9]\d*)?(-rc\.[1-9]\d*)?$")
-REPOSITORY = "electarchive/electionsarchive"
+REPOSITORY = "firatciftci/electionsarchive"
 BOX = "storagebox:releases"
 STORE = "https://data.electionsarchive.com"
 SITE = "https://electionsarchive.com/"

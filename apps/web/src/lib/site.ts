@@ -1,7 +1,7 @@
 import { dates } from "#lib/format.js";
 import { m } from "#lib/paraglide/messages.js";
 
-export const REPOSITORY = "https://github.com/electarchive/electionsarchive";
+export const REPOSITORY = "https://github.com/firatciftci/electionsarchive";
 
 export const FORMATS = ["APA", "Chicago", "BibTeX", "CSL-JSON"] as const;
 
