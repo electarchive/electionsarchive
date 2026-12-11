@@ -361,7 +361,7 @@
         <p class="max-inline-[68ch]">
           {m.method_testing_repo()}
           <a
-            href="https://github.com/electarchive/live-forecast"
+            href="https://github.com/firatciftci/electionsarchive-live-forecast"
             class="underline underline-offset-2 hover:no-underline focus-visible:no-underline"
             >{m.method_testing_repo_link()}</a
           >

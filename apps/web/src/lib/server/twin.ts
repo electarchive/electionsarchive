@@ -4787,7 +4787,7 @@ function methodologyMarkdown(data: Extract<Data, { kind: "methodology" }>) {
         show(data.score.real),
       ]),
     ),
-    `${m.method_testing_repo()} [${m.method_testing_repo_link()}](https://github.com/electarchive/live-forecast)`,
+    `${m.method_testing_repo()} [${m.method_testing_repo_link()}](https://github.com/firatciftci/electionsarchive-live-forecast)`,
     `## ${m.method_limits_title()}`,
     [
       m.method_limit_pause(),
