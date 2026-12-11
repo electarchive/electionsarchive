@@ -971,9 +971,11 @@ def _changes(manifest: dict[str, object]) -> str:
             "ATTRIBUTION.md credits each source. SHA256SUMS lists a checksum for every file, and manifest.json describes each file, table, and country."
         ),
         "",
-        (
-            f"Download the files from {STORE}/{manifest['version']}/. "
-            f"The page at {SITE}downloads/{manifest['version']} describes each table and has commands to fetch them."
+        f"Download the files from {STORE}/{manifest['version']}/."
+        + (
+            ""
+            if manifest["kind"] == "rc"
+            else f" The page at {SITE}downloads/{manifest['version']} describes each table and has commands to fetch them."
         ),
     ]
     return "\n".join(lines) + "\n"
