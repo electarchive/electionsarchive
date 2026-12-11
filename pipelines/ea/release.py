@@ -638,6 +638,7 @@ select r.calver, r.watermark_changeset_id::text, w.published_at,
     coalesce((select sum((f ->> 'bytes')::bigint) from jsonb_array_elements(r.manifest -> 'files') f), 0)::bigint
 from release r
 join changeset w on w.id = r.watermark_changeset_id
+where position('-rc.' in r.calver) = 0
 order by r.created_at desc
 limit 1
 """
@@ -971,11 +972,9 @@ def _changes(manifest: dict[str, object]) -> str:
             "ATTRIBUTION.md credits each source. SHA256SUMS lists a checksum for every file, and manifest.json describes each file, table, and country."
         ),
         "",
-        f"Download the files from {STORE}/{manifest['version']}/."
-        + (
-            ""
-            if manifest["kind"] == "rc"
-            else f" The page at {SITE}downloads/{manifest['version']} describes each table and has commands to fetch them."
+        (
+            f"Download the files from {STORE}/{manifest['version']}/. "
+            f"The page at {SITE}downloads/{manifest['version']} describes each table and has commands to fetch them."
         ),
     ]
     return "\n".join(lines) + "\n"
@@ -1482,7 +1481,7 @@ def publish(version: str) -> str:
     )
     _github(folder, version, kind)
     if kind == "rc":
-        return f"data-{version}: on the Storage Box, linked from a GitHub prerelease"
+        return f"data-{version}: on the Storage Box, linked from a GitHub prerelease; release changeset {record(version, manifest)}"
     deposited = _dataverse(folder, manifest, version)
     recorded = record(version, manifest)
     for entry in _list(manifest["files"]):

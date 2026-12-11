@@ -87,7 +87,10 @@ WATERMARK_SQL = (
     "select id::text, published_at from changeset where status = 'published' order by published_at desc limit 1"
 )
 BUILT_SQL = "select max(built_at) from coverage_cache_part"
-RELEASE_SQL = "select calver, created_at, manifest -> 'polities' from release order by created_at desc limit 1"
+RELEASE_SQL = (
+    "select calver, created_at, manifest -> 'polities' from release "
+    "where position('-rc.' in calver) = 0 order by created_at desc limit 1"
+)
 
 type Counts = dict[str, int]
 

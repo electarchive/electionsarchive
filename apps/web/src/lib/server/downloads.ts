@@ -243,13 +243,16 @@ const bounds = sql`
       coalesce((manifest ->> 'watermark_published_at')::timestamptz, created_at) as upto
     from release
   ), w as (
-    select r.*, lag(upto) over (order by upto, created_at) as since from r
+    select r.*, (
+      select max(p.upto) from r p
+      where position('-rc.' in p.calver) = 0 and (p.upto, p.created_at) < (r.upto, r.created_at)
+    ) as since from r
   )
 `;
 
 export async function releases() {
   return remember(
-    "downloads:v1:releases",
+    "downloads:v2:releases",
     async () => {
       const found = await db.execute<{
         calver: string;
@@ -443,7 +446,11 @@ export async function release(calver: string) {
 export type Release = Awaited<ReturnType<typeof release>>;
 
 export async function latestCalver() {
-  return (await releases())[0]?.calver ?? null;
+  const found = await releases();
+  return (
+    (found.find((row) => !row.calver.includes("-rc.")) ?? found[0])?.calver ??
+    null
+  );
 }
 
 export async function standing() {
