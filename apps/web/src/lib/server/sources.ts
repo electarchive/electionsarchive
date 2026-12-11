@@ -5,43 +5,26 @@ import { remember } from "#lib/server/cache.js";
 import { db } from "#lib/server/db/index.js";
 import { depend } from "#lib/server/reads.js";
 import { CATEGORIES, SUPPLIES } from "#lib/source-kinds.js";
-import catalog from "#lib/sources.json";
 
-const Link = v.object({ name: v.string(), url: v.string() });
-
-const Catalog = v.object({
-  entries: v.array(
-    v.object({
-      id: v.string(),
-      category: v.picklist(CATEGORIES),
-      name: v.string(),
-      url: v.optional(v.nullable(v.string()), null),
-      countries: v.array(v.string()),
-      supplies: v.array(v.picklist(SUPPLIES)),
-      license: v.optional(v.string()),
-      about: v.optional(v.string()),
-      quote: v.optional(
-        v.object({ text: v.string(), url: v.string(), lang: v.string() }),
-      ),
-      publishers: v.optional(v.array(v.string()), []),
-      isGroup: v.optional(v.boolean(), false),
-      match: v.optional(v.string()),
-      kinds: v.optional(v.array(v.string()), []),
-      rank: v.optional(v.number()),
-      feeds: v.optional(v.array(Link), []),
-    }),
+const Entry = v.object({
+  id: v.string(),
+  category: v.picklist(CATEGORIES),
+  name: v.string(),
+  url: v.nullable(v.string()),
+  countries: v.array(v.string()),
+  supplies: v.array(v.picklist(SUPPLIES)),
+  license: v.nullable(v.string()),
+  about: v.nullable(v.string()),
+  quote: v.nullable(
+    v.object({ text: v.string(), url: v.string(), lang: v.string() }),
   ),
+  isGroup: v.boolean(),
+  feeds: v.array(v.object({ name: v.string(), url: v.string() })),
 });
-
-const { entries } = v.parse(Catalog, catalog);
 
 type Held = Counted & { countries: Array<string> };
 
-type Row = Held & {
-  publisher: string;
-  url: string | null;
-  kinds: Array<string>;
-};
+type Row = Held & { entry: string; publisher: string; url: string | null };
 
 export type Member = Held & { name: string; url: string | null };
 
@@ -60,32 +43,18 @@ export type Source = Held & {
   feeds: Array<{ name: string; url: string }>;
 };
 
-const exact = new Map<string, string>();
-for (const entry of entries) {
-  for (const publisher of entry.publishers) {
-    exact.set(publisher, entry.id);
-  }
-}
-
-const groups = entries
-  .filter((entry) => entry.rank != null)
-  .toSorted((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-  .map((entry) => ({
-    id: entry.id,
-    kinds: new Set(entry.kinds),
-    pattern: entry.match == null ? null : new RegExp(entry.match, "u"),
-  }));
-
-function owner(row: Row) {
-  return (
-    exact.get(row.publisher) ??
-    groups.find(
-      (group) =>
-        row.kinds.some((kind) => group.kinds.has(kind)) ||
-        group.pattern?.test(row.publisher) === true,
-    )?.id ??
-    null
-  );
+async function catalog() {
+  const { rows } = await db.execute<Record<string, unknown>>(sql`
+    select id, category, name, url, countries, supplies::text[] as supplies,
+      license, about,
+      case when quote_text is null then null
+        else json_build_object('text', quote_text, 'url', quote_url, 'lang', quote_lang)
+      end as quote,
+      is_group as "isGroup", feeds
+    from source_catalog
+    order by is_group, ordinal
+  `);
+  return v.parse(v.array(Entry), rows);
 }
 
 function tally(rows: Array<Held>, countries: Array<string>): Held {
@@ -148,49 +117,58 @@ async function held() {
         where p.iso_code is not null
         order by w.polity_id, w.depth
       ), counted as (
-        select s.publisher, sum(b.sets)::int as sets,
+        select e.catalog_id as entry, s.publisher, sum(b.sets)::int as sets,
           sum(b.contests)::int as contests,
           extract(year from min(b.first))::int as first,
           extract(year from max(b.last))::int as last,
           array_agg(distinct up.country) filter (where up.country is not null) as countries
         from by_polity b
         join source s on s.id = b.source_id
+        join source_entry e on e.source_id = s.id
         left join up on up.polity_id = b.polity_id
-        group by 1
+        group by 1, 2
       ), drawn as (
-        select s.publisher, count(*)::int as shapes
+        select e.catalog_id as entry, s.publisher, count(*)::int as shapes
         from area_geometry g join source s on s.id = g.source_id
-        group by 1
+        join source_entry e on e.source_id = s.id
+        group by 1, 2
       )
-      select s.publisher, min(s.url) as url,
-        array_agg(distinct s.kind::text) as kinds,
+      select e.catalog_id as entry, s.publisher, min(s.url) as url,
         coalesce(c.sets, 0) as sets, coalesce(c.contests, 0) as contests,
         coalesce(d.shapes, 0) as shapes, c.first, c.last,
         coalesce(c.countries, '{}') as countries
       from source s
-      left join counted c on c.publisher = s.publisher
-      left join drawn d on d.publisher = s.publisher
-      where s.publisher is not null
-      group by s.publisher, c.sets, c.contests, d.shapes, c.first, c.last, c.countries
+      join source_entry e on e.source_id = s.id
+      left join counted c on c.entry = e.catalog_id and c.publisher = s.publisher
+      left join drawn d on d.entry = e.catalog_id and d.publisher = s.publisher
+      where e.catalog_id is not null
+      group by 1, 2, c.sets, c.contests, d.shapes, c.first, c.last, c.countries
     `)
   ).rows;
 }
 
+async function publishers() {
+  const { rows } = await db.execute<{ total: number }>(
+    sql`select count(distinct publisher)::int as total from source`,
+  );
+  return rows[0]?.total ?? 0;
+}
+
 export async function listSources() {
-  return remember("sources:v5", async () => {
-    const rows = await held();
+  return remember("sources:v6", async () => {
+    const [entries, rows, total] = await Promise.all([
+      catalog(),
+      held(),
+      publishers(),
+    ]);
     const owned = new Map<string, Array<Row>>();
     for (const row of rows) {
-      const id = owner(row);
-      if (id != null) {
-        owned.set(id, [...(owned.get(id) ?? []), row]);
-      }
+      owned.set(row.entry, [...(owned.get(row.entry) ?? []), row]);
     }
     const categories = CATEGORIES.map((category) => ({
       id: category,
       sources: entries
         .filter((entry) => entry.category === category)
-        .toSorted((a, b) => Number(a.isGroup) - Number(b.isGroup))
         .map((entry): Source => {
           const mine = owned.get(entry.id) ?? [];
           const fallback = entry.countries.length === 1 ? entry.countries : [];
@@ -200,9 +178,9 @@ export async function listSources() {
             name: entry.name,
             url: entry.url,
             supplies: entry.supplies,
-            license: entry.license ?? null,
-            about: entry.about ?? null,
-            quote: entry.quote ?? null,
+            license: entry.license,
+            about: entry.about,
+            quote: entry.quote,
             isGroup: entry.isGroup,
             isUnofficial: entry.id === "civicapi",
             publishers: entry.isGroup
@@ -232,7 +210,7 @@ export async function listSources() {
           };
         }),
     }));
-    return { total: rows.length, categories };
+    return { total, categories };
   });
 }
 

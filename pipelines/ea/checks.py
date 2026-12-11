@@ -57,6 +57,7 @@ SWEEPABLE = {
     "census_match": "id",
     "census_date": "id",
     "census_world": "iso_code",
+    "source_catalog": "id",
     "body_composition": "id",
     "body_composition_party": "id",
     "note": "entity_id",

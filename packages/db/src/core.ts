@@ -49,6 +49,8 @@ export const resultKind = pgEnum("result_kind", ["counted", "tacit", "show_of_ha
 export const resultSetStatus = pgEnum("result_set_status", ["active", "superseded", "annulled", "withdrawn"])
 export const schemeKind = pgEnum("scheme_kind", ["administrative", "electoral_district", "precinct", "census", "synthetic"])
 export const sourceKind = pgEnum("source_kind", ["official_body", "aggregator", "compendium", "news_agency", "academic", "community", "wikidata"])
+export const sourceCategory = pgEnum("source_category", ["authorities", "local", "legislatures", "boundaries", "records", "research", "reference", "print", "news", "parties", "live"])
+export const sourceSupply = pgEnum("source_supply", ["results", "candidates", "boundaries", "live", "people", "parties", "reference"])
 export const stage = pgEnum("stage", ["live", "preliminary", "official", "certified", "court_revised", "recount", "alternative", "notional"])
 export const tenureAffiliationKind = pgEnum("tenure_affiliation_kind", ["party", "parliamentary_group"])
 export const tenureEventKind = pgEnum("tenure_event_kind", ["elected", "certified", "certificate_denied", "certificate_reversed", "sworn_in", "suspended", "removed", "trustee_appointed", "reinstated", "resigned", "died", "immunity_lifted", "arrested", "switched_party", "became_independent", "expelled", "term_ended"])
@@ -3375,6 +3377,38 @@ export const slug = pgTable("slug", {
 	index("slug_entity_idx").using("btree", table.entityId.asc().nullsLast()),
 ]);
 
+export const sourceCatalog = pgTable("source_catalog", {
+	id: text().primaryKey(),
+	category: sourceCategory().notNull(),
+	ordinal: smallint().notNull(),
+	name: text().notNull(),
+	url: text(),
+	countries: text().array().default([]).notNull(),
+	supplies: sourceSupply().array().notNull(),
+	license: text(),
+	about: text(),
+	quoteText: text("quote_text"),
+	quoteUrl: text("quote_url"),
+	quoteLang: text("quote_lang"),
+	isGroup: boolean("is_group").default(false).notNull(),
+	publishers: text().array().default([]).notNull(),
+	rank: smallint(),
+	match: text(),
+	kinds: sourceKind().array().default([]).notNull(),
+	feeds: jsonb().default([]).notNull(),
+	changesetId: uuid("changeset_id").notNull(),
+	recordedFrom: timestamp("recorded_from", { withTimezone: true }).default(sql`now()`).notNull(),
+}, (table) => [
+	foreignKey({
+		columns: [table.changesetId],
+		foreignColumns: [changeset.id],
+		name: "source_catalog_changeset_id_fkey"
+	}),
+	unique("source_catalog_ordinal_key").on(table.ordinal),
+	unique("source_catalog_rank_key").on(table.rank),
+	index("source_catalog_changeset_id_idx").using("btree", table.changesetId.asc().nullsLast()),
+check("source_catalog_id_check", sql`(id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)`),check("source_catalog_name_check", sql`(btrim(name) <> ''::text)`),check("source_catalog_feeds_check", sql`(jsonb_typeof(feeds) = 'array'::text)`),check("source_catalog_check", sql`(num_nulls(quote_text, quote_url, quote_lang) = ANY (ARRAY[0, 3]))`),check("source_catalog_check1", sql`((rank IS NULL) = ((match IS NULL) AND (kinds = '{}'::source_kind[])))`),]);
+
 export const source = pgTable("source", {
 	id: uuid().default(sql`uuidv7()`).primaryKey(),
 	kind: sourceKind().notNull(),
@@ -3387,12 +3421,19 @@ export const source = pgTable("source", {
 	notes: text(),
 	changesetId: uuid("changeset_id").notNull(),
 	recordedFrom: timestamp("recorded_from", { withTimezone: true }).default(sql`now()`).notNull(),
+	catalogId: text("catalog_id"),
 }, (table) => [
 	foreignKey({
 		columns: [table.changesetId],
 		foreignColumns: [changeset.id],
 		name: "source_changeset_id_fkey"
 	}),
+	foreignKey({
+		columns: [table.catalogId],
+		foreignColumns: [sourceCatalog.id],
+		name: "source_catalog_id_fkey"
+	}),
+	index("source_catalog_id_idx").using("btree", table.catalogId.asc().nullsLast()).where(sql`(catalog_id IS NOT NULL)`),
 	foreignKey({
 		columns: [table.id],
 		foreignColumns: [entity.id],

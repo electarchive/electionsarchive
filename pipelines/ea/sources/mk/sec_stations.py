@@ -165,6 +165,7 @@ def registry() -> Package:
         license="CC0-1.0",
         license_url="https://creativecommons.org/publicdomain/zero/1.0/",
         attribution=CITATION,
+        catalog_id="sage",
         notes="The North Macedonia file, version 1.4. Upstream: Државна изборна комисија на Република Северна "
         "Македонија, whose counts by polling station it carries with each station's list or candidate votes, its "
         "valid votes, and where known its registered voters; it carries no invalid ballots.",

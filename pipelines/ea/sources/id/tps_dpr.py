@@ -312,6 +312,7 @@ def _build(
         license="CC0-1.0",
         license_url="https://creativecommons.org/publicdomain/zero/1.0/",
         attribution=CITATION,
+        catalog_id="sage",
         notes="The 2019 Indonesia file. Upstream: Komisi Pemilihan Umum Republik Indonesia.",
     )
     p.artifact(raw.cached(CACHE, URL), source)

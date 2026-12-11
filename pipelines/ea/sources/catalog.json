@@ -1,27 +1,21 @@
 {
-  "categories": [
-    "authorities",
-    "local",
-    "legislatures",
-    "boundaries",
-    "records",
-    "research",
-    "reference",
-    "print",
-    "news",
-    "parties",
-    "live"
-  ],
   "entries": [
     {
       "id": "fr-interieur",
       "category": "authorities",
       "name": "Ministère de l'Intérieur",
       "url": "https://www.interieur.gouv.fr/",
-      "countries": ["FR"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "FR"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "Licence Ouverte 2.0",
-      "publishers": ["Ministère de l'Intérieur"],
+      "publishers": [
+        "Ministère de l'Intérieur"
+      ],
       "quote": {
         "text": "Depuis deux siècles, au cœur de l'État dans les territoires, le ministère de l'Intérieur répond aux attentes et demandes des citoyens.",
         "url": "https://www.interieur.gouv.fr/ministere",
@@ -33,9 +27,17 @@
       "category": "authorities",
       "name": "Yüksek Seçim Kurulu",
       "url": "https://www.ysk.gov.tr/",
-      "countries": ["TR"],
-      "supplies": ["results", "candidates"],
-      "publishers": ["Yüksek Seçim Kurulu", "Yüksek Seçim Kurulu (YSK)"],
+      "countries": [
+        "TR"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
+      "publishers": [
+        "Yüksek Seçim Kurulu",
+        "Yüksek Seçim Kurulu (YSK)"
+      ],
       "quote": {
         "text": "Anayasa’da “Yasama Bölümü” içinde yer alan ve seçimlerin genel yönetim ve denetimini yürüten Yüksek Seçim Kurulu yedi asıl ve dört yedek üyeden oluşur.",
         "url": "https://www.ysk.gov.tr/doc/dosyalar/Galeri/AfisBrosur/BYSK.pdf",
@@ -47,10 +49,17 @@
       "category": "authorities",
       "name": "Die Bundeswahlleiterin",
       "url": "https://www.bundeswahlleiterin.de/",
-      "countries": ["DE"],
-      "supplies": ["results", "boundaries"],
+      "countries": [
+        "DE"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
       "license": "Datenlizenz Deutschland – Namensnennung 2.0",
-      "publishers": ["Die Bundeswahlleiterin"],
+      "publishers": [
+        "Die Bundeswahlleiterin"
+      ],
       "quote": {
         "text": "The main task of the Federal Returning Officer is supervising the proper conduct of the election while observing the deadlines laid down by law, from the preparation phase to the publication of the final election results.",
         "url": "https://www.bundeswahlleiterin.de/en/ueber-uns/aufgaben.html",
@@ -62,10 +71,17 @@
       "category": "authorities",
       "name": "Ministero dell'Interno",
       "url": "https://elezioni.interno.gov.it/",
-      "countries": ["IT"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "IT"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "Open by default (CAD art. 52)",
-      "publishers": ["Ministero dell'Interno"],
+      "publishers": [
+        "Ministero dell'Interno"
+      ],
       "quote": {
         "text": "Sezione del sito del Dipartimento per gli Affari Interni e Territoriali che raccoglie informazioni e documenti sulle elezioni a cura della Direzione Centrale per i Servizi Elettorali.",
         "url": "https://elezioni.interno.gov.it/",
@@ -77,10 +93,17 @@
       "category": "authorities",
       "name": "Elections Canada",
       "url": "https://www.elections.ca/",
-      "countries": ["CA"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "CA"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "Open Government Licence – Canada",
-      "publishers": ["Elections Canada"],
+      "publishers": [
+        "Elections Canada"
+      ],
       "quote": {
         "text": "Headed by the Chief Electoral Officer of Canada, Elections Canada is an independent, non-partisan agency of Parliament. Its primary task is to be prepared at all times to administer an electoral event.",
         "url": "https://www.elections.ca/content.aspx?dir=role&document=index&lang=e&section=abo",
@@ -92,10 +115,17 @@
       "category": "authorities",
       "name": "Tribunal Superior Eleitoral",
       "url": "https://www.tse.jus.br/",
-      "countries": ["BR"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "BR"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "CC BY",
-      "publishers": ["Tribunal Superior Eleitoral"],
+      "publishers": [
+        "Tribunal Superior Eleitoral"
+      ],
       "quote": {
         "text": "The Superior Electoral Court (TSE), the highest structure within the Electoral Justice system, plays a fundamental role in the construction and employment of Brazilian democracy.",
         "url": "https://international.tse.jus.br/en/superior-electoral-court/the-court",
@@ -107,10 +137,17 @@
       "category": "authorities",
       "name": "Swiss Federal Chancellery",
       "url": "https://www.bk.admin.ch/",
-      "countries": ["CH"],
-      "supplies": ["results", "live"],
+      "countries": [
+        "CH"
+      ],
+      "supplies": [
+        "results",
+        "live"
+      ],
       "license": "Open use with the source named",
-      "publishers": ["Swiss Federal Chancellery"],
+      "publishers": [
+        "Swiss Federal Chancellery"
+      ],
       "quote": {
         "text": "The Federal Chancellery is the administrative office of the Federal Council.",
         "url": "https://www.bk.admin.ch/en/the-federal-chancellery",
@@ -122,10 +159,17 @@
       "category": "authorities",
       "name": "The Electoral Commission",
       "url": "https://www.electoralcommission.org.uk/",
-      "countries": ["GB"],
-      "supplies": ["results"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "Open Government Licence v3.0",
-      "publishers": ["The Electoral Commission", "Electoral Commission"],
+      "publishers": [
+        "The Electoral Commission",
+        "Electoral Commission"
+      ],
       "quote": {
         "text": "The Electoral Commission is the independent body which oversees elections and regulates political finance in the UK. We work to promote public confidence in the democratic process and ensure its integrity.",
         "url": "https://www.electoralcommission.org.uk/about-us",
@@ -137,10 +181,17 @@
       "category": "authorities",
       "name": "Electoral Office for Northern Ireland",
       "url": "https://www.eoni.org.uk/",
-      "countries": ["GB"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "Open Government Licence v3.0",
-      "publishers": ["Electoral Office for Northern Ireland"],
+      "publishers": [
+        "Electoral Office for Northern Ireland"
+      ],
       "quote": {
         "text": "The Electoral Office is an independent, non-partisan body which assists the Chief Electoral Officer for Northern Ireland in running elections and compiling the electoral register.",
         "url": "https://www.eoni.org.uk/",
@@ -152,8 +203,12 @@
       "category": "authorities",
       "name": "Electoral Management Board for Scotland",
       "url": "https://www.emb.scot/",
-      "countries": ["GB"],
-      "supplies": ["results"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [
         "The Electoral Management Board for Scotland",
         "Electoral Management Board for Scotland"
@@ -169,9 +224,16 @@
       "category": "authorities",
       "name": "Élections Québec",
       "url": "https://www.electionsquebec.qc.ca/",
-      "countries": ["CA"],
-      "supplies": ["results", "boundaries"],
-      "publishers": ["Élections Québec"],
+      "countries": [
+        "CA"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
+      "publishers": [
+        "Élections Québec"
+      ],
       "quote": {
         "text": "Our institution is impartial and independent. Its mission is to ensure the integrity, transparency, and reliability of elections, and to contribute to the vitality of Québec democracy.",
         "url": "https://www.electionsquebec.qc.ca/en/our-institution/mission-values-and-mandates/",
@@ -183,9 +245,15 @@
       "category": "authorities",
       "name": "Department of Housing, Local Government and Heritage",
       "url": "https://www.gov.ie/en/department-of-housing-local-government-and-heritage/",
-      "countries": ["IE"],
-      "supplies": ["results"],
-      "publishers": ["Department of Housing, Local Government and Heritage"],
+      "countries": [
+        "IE"
+      ],
+      "supplies": [
+        "results"
+      ],
+      "publishers": [
+        "Department of Housing, Local Government and Heritage"
+      ],
       "quote": {
         "text": "The Department of Housing, Local Government and Heritage's mission is to support the sustainable and efficient delivery of well-planned homes and effective local government.",
         "url": "https://www.gov.ie/en/department-of-housing-local-government-and-heritage/organisation-information/about-the-department-of-housing-local-government-and-heritage/",
@@ -197,10 +265,17 @@
       "category": "authorities",
       "name": "Federal Election Commission",
       "url": "https://www.fec.gov/",
-      "countries": ["US"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "Public domain",
-      "publishers": ["Federal Election Commission"],
+      "publishers": [
+        "Federal Election Commission"
+      ],
       "quote": {
         "text": "The FEC is an independent government agency, created by Congress in 1974.",
         "url": "https://www.fec.gov/about/",
@@ -212,10 +287,16 @@
       "category": "authorities",
       "name": "U.S. Election Assistance Commission",
       "url": "https://www.eac.gov/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "Public domain",
-      "publishers": ["U.S. Election Assistance Commission"],
+      "publishers": [
+        "U.S. Election Assistance Commission"
+      ],
       "quote": {
         "text": "The U.S. Election Assistance Commission (EAC) is an independent, bipartisan commission whose mission is to help election officials improve the administration of elections and help Americans participate in the voting process.",
         "url": "https://www.eac.gov/about-eac",
@@ -226,12 +307,19 @@
       "id": "us-state",
       "category": "authorities",
       "name": "US state and territorial election offices",
-      "countries": ["US"],
-      "supplies": ["results", "candidates", "boundaries", "live"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "candidates",
+        "boundaries",
+        "live"
+      ],
       "about": "Secretaries of state, state boards and commissions, and territorial election offices certify statewide and legislative results and publish them as canvass reports, results files, and election-night pages.",
-      "isGroup": true,
-      "match": "Secretary of State|Secretary of the State|Secretary of the Commonwealth|Department of State|Division of Elections|Election Division|Elections Division|State Board|State Election|Elections Commission|Elections Board|Department of Elections|Lieutenant Governor|Office of Elections|Bureau of Elections|State Canvass|Government Accountability|Commissioner of Elections|Election Commission|Election System|Elections System|Election Office|Board of Election Laws|Board of Elections|[Ss]tate election statistics|^(\\w+\\.)?(sos|ohiosos|elections|electionresults|dos\\.elections|mielections|apps\\.arizona|ajc\\.alaska|candidatefiling|candidates\\.sos|ncsbe|in\\.gov|utah\\.gov)\\b",
-      "rank": 10
+      "match": "Secretary of State|Secretary of the State|Secretary of the Commonwealth|Department of State|Division of Elections|Election Division|Elections Division|State Board|State Election|Elections Commission|Elections Board|Department of Elections|Lieutenant Governor|Office of Elections|Bureau of Elections|State Canvass|Government Accountability|Commissioner of Elections|Election Commission|Election System|Elections System|Election Office|Board of Election Laws|Board of Elections|[Ss]tate election statistics|^(\\w+\\.)?(sos|ohiosos|elections|electionresults|dos\\.elections|mielections|apps\\.arizona|ajc\\.alaska|candidatefiling|candidates\\.sos|ncsbe|in\\.gov|utah\\.gov)\\y",
+      "rank": 10,
+      "is_group": true
     },
     {
       "id": "other-authorities",
@@ -266,43 +354,63 @@
         "TR",
         "GB"
       ],
-      "supplies": ["results"],
+      "supplies": [
+        "results"
+      ],
       "about": "The national, state, and provincial bodies that run elections elsewhere, including the authority in each European Union member state that published the 2024 European Parliament results.",
-      "isGroup": true,
       "match": "[Ww]ahl|Electoral|Elections (BC|Alberta)|Junta|Kiesraad|Valmyndigheten|Oikeusministeriö|Bundesministerium|SPF Intérieur|Grand-Duché|Υπουργείο|комисия|komisija|Komisja|Választási|Valimiskomisjon|rinkimų|vēlēšanu|izborno|volilna|Comissão Nacional|T\\.C\\. İçişleri|European Parliament$|National Assembly for Wales Commission",
-      "rank": 11
+      "rank": 11,
+      "is_group": true
     },
     {
       "id": "us-local",
       "category": "local",
       "name": "US county, city, and district election offices",
-      "countries": ["US"],
-      "supplies": ["results", "candidates", "boundaries"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "candidates",
+        "boundaries"
+      ],
       "about": "County clerks, boards of elections, registrars, and city and school district offices run most American elections and publish the precinct and local results that state offices leave out.",
-      "isGroup": true,
       "match": "County|City|Town|Village|Township|Parish|Borough|ISD|School|College|District|[Mm]unicipal|[Cc]lerk|Registrar|Auditor|Supervisor of Elections|Election Commissioners|Philadelphia|Chicago|San Francisco|Cambridge|Elections Department|Election Department|clarkcountynv|county|Commissioners|Utility",
-      "rank": 8
+      "rank": 8,
+      "is_group": true
     },
     {
       "id": "uk-local",
       "category": "local",
       "name": "British and Irish councils and returning officers",
-      "countries": ["GB", "IE"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "GB",
+        "IE"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "about": "Councils, returning officers, and combined authorities publish declarations for local, mayoral, police and crime commissioner, and devolved elections.",
-      "isGroup": true,
-      "match": "Council\\b|Returning Officer|Combined (County )?Authority|London Elects|GM Elects|Greater London Authority|Comhairle|City of London Corporation|London Research Centre",
-      "rank": 3
+      "match": "Council\\y|Returning Officer|Combined (County )?Authority|London Elects|GM Elects|Greater London Authority|Comhairle|City of London Corporation|London Research Centre",
+      "rank": 3,
+      "is_group": true
     },
     {
       "id": "us-clerk",
       "category": "legislatures",
       "name": "Clerk of the U.S. House of Representatives",
       "url": "https://clerk.house.gov/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "Public domain",
-      "publishers": ["Clerk of the House of Representatives"],
+      "publishers": [
+        "Clerk of the House of Representatives"
+      ],
       "about": "The Clerk of the House publishes the official statistics of every congressional and presidential election since 1920."
     },
     {
@@ -310,10 +418,18 @@
       "category": "legislatures",
       "name": "UK Parliament",
       "url": "https://www.parliament.uk/",
-      "countries": ["GB"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "license": "Open Parliament Licence",
-      "publishers": ["UK Parliament", "Parliament of the United Kingdom"],
+      "publishers": [
+        "UK Parliament",
+        "Parliament of the United Kingdom"
+      ],
       "quote": {
         "text": "Parliament examines what the Government is doing, makes new laws, holds the power to set taxes and debates the issues of the day.",
         "url": "https://www.parliament.uk/about/",
@@ -325,10 +441,16 @@
       "category": "legislatures",
       "name": "House of Commons Library",
       "url": "https://commonslibrary.parliament.uk/",
-      "countries": ["GB"],
-      "supplies": ["results"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "Open Parliament Licence",
-      "publishers": ["House of Commons Library"],
+      "publishers": [
+        "House of Commons Library"
+      ],
       "quote": {
         "text": "The House of Commons Library is a research and information service based in the UK Parliament.",
         "url": "https://commonslibrary.parliament.uk/about-us/",
@@ -340,10 +462,18 @@
       "category": "legislatures",
       "name": "Library of Parliament",
       "url": "https://lop.parl.ca/",
-      "countries": ["CA"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "CA"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "license": "Open Government Licence – Canada",
-      "publishers": ["Library of Parliament", "House of Commons of Canada"],
+      "publishers": [
+        "Library of Parliament",
+        "House of Commons of Canada"
+      ],
       "quote": {
         "text": "The Library of Parliament contributes to Canadian parliamentary democracy by creating, managing and delivering authoritative, reliable and relevant information and knowledge for and about Parliament.",
         "url": "https://lop.parl.ca/sites/PublicWebsite/default/en_CA/About/Vision",
@@ -355,10 +485,18 @@
       "category": "legislatures",
       "name": "Camera dei deputati",
       "url": "https://www.camera.it/",
-      "countries": ["IT"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "IT"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["Camera dei deputati", "Senato della Repubblica"],
+      "publishers": [
+        "Camera dei deputati",
+        "Senato della Repubblica"
+      ],
       "quote": {
         "text": "La Camera esamina e approva le leggi, sia di iniziativa del Governo, sia di iniziativa parlamentare, sia di iniziativa popolare, sia ancora d'iniziativa del Consiglio nazionale dell'economia e del lavoro o dei Consigli regionali.",
         "url": "https://conoscere.camera.it/",
@@ -370,8 +508,13 @@
       "category": "legislatures",
       "name": "Türkiye Büyük Millet Meclisi",
       "url": "https://www.tbmm.gov.tr/",
-      "countries": ["TR"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "TR"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "publishers": [
         "Türkiye Büyük Millet Meclisi",
         "Türkiye Büyük Millet Meclisi Vakfı",
@@ -384,10 +527,17 @@
       "category": "legislatures",
       "name": "Houses of the Oireachtas",
       "url": "https://www.oireachtas.ie/",
-      "countries": ["IE"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "IE"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "license": "Oireachtas (Open Data) PSI Licence",
-      "publishers": ["Houses of the Oireachtas"],
+      "publishers": [
+        "Houses of the Oireachtas"
+      ],
       "quote": {
         "text": "The main function of the Oireachtas is to make laws for Ireland. The Oireachtas also elects the Government and approves the funding of Government Departments. An important function of the Oireachtas is to hold the Government to account.",
         "url": "https://www.oireachtas.ie/en/visit-and-learn/how-parliament-works/role-of-the-oireachtas/",
@@ -399,9 +549,17 @@
       "category": "legislatures",
       "name": "The Scottish Parliament",
       "url": "https://www.parliament.scot/",
-      "countries": ["GB"],
-      "supplies": ["results", "people"],
-      "publishers": ["The Scottish Parliament", "Scottish Parliament"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
+      "publishers": [
+        "The Scottish Parliament",
+        "Scottish Parliament"
+      ],
       "quote": {
         "text": "The Scottish Parliament examines what the Scottish Government is doing, makes new laws on devolved matters and debates the issues of the day.",
         "url": "https://www.parliament.scot/",
@@ -413,10 +571,16 @@
       "category": "legislatures",
       "name": "Senedd Research",
       "url": "https://research.senedd.wales/",
-      "countries": ["GB"],
-      "supplies": ["results"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "Senedd Commission copyright, reusable with acknowledgment",
-      "publishers": ["Senedd Research"],
+      "publishers": [
+        "Senedd Research"
+      ],
       "quote": {
         "text": "We are a research and information service based in the Welsh Parliament.",
         "url": "https://research.senedd.wales/",
@@ -428,10 +592,17 @@
       "category": "legislatures",
       "name": "European Parliament",
       "url": "https://www.europarl.europa.eu/",
-      "countries": ["EU"],
-      "supplies": ["results", "people"],
+      "countries": [
+        "EU"
+      ],
+      "supplies": [
+        "results",
+        "people"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["European Parliament"],
+      "publishers": [
+        "European Parliament"
+      ],
       "quote": {
         "text": "The European Parliament is an important forum for political debate and decision-making at the EU level.",
         "url": "https://www.europarl.europa.eu/about-parliament/en/",
@@ -442,22 +613,36 @@
       "id": "other-legislatures",
       "category": "legislatures",
       "name": "State legislatures and official registers",
-      "countries": ["US", "GB"],
-      "supplies": ["results", "people", "boundaries"],
+      "countries": [
+        "US",
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "people",
+        "boundaries"
+      ],
       "about": "State legislatures, their research offices, and the official registers and manuals that print past returns and members' records.",
-      "isGroup": true,
       "match": "Legislat|General Assembly|House of Representatives|Senate|Parliament|Assembly|Parliamentary|Official Register|North Carolina Manual|Revisor",
-      "rank": 7
+      "rank": 7,
+      "is_group": true
     },
     {
       "id": "us-census",
       "category": "boundaries",
       "name": "U.S. Census Bureau",
       "url": "https://www.census.gov/",
-      "countries": ["US"],
-      "supplies": ["boundaries", "results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "boundaries",
+        "results"
+      ],
       "license": "Public domain",
-      "publishers": ["U.S. Census Bureau"],
+      "publishers": [
+        "U.S. Census Bureau"
+      ],
       "quote": {
         "text": "The Census Bureau's mission is to serve as the nation’s leading provider of quality data about its people and economy.",
         "url": "https://www.census.gov/about/what.html",
@@ -469,10 +654,16 @@
       "category": "boundaries",
       "name": "Office for National Statistics",
       "url": "https://www.ons.gov.uk/",
-      "countries": ["GB"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Open Government Licence v3.0",
-      "publishers": ["Office for National Statistics"],
+      "publishers": [
+        "Office for National Statistics"
+      ],
       "quote": {
         "text": "We are the UK’s largest independent producer of official statistics and its recognised national statistical institute.",
         "url": "https://www.ons.gov.uk/aboutus",
@@ -484,8 +675,12 @@
       "category": "boundaries",
       "name": "Türkiye İstatistik Kurumu",
       "url": "https://www.tuik.gov.tr/",
-      "countries": ["TR"],
-      "supplies": ["results"],
+      "countries": [
+        "TR"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [
         "Türkiye İstatistik Kurumu",
         "Devlet İstatistik Enstitüsü"
@@ -501,8 +696,13 @@
       "category": "boundaries",
       "name": "Swiss Federal Statistical Office",
       "url": "https://www.bfs.admin.ch/",
-      "countries": ["CH"],
-      "supplies": ["results", "boundaries"],
+      "countries": [
+        "CH"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
       "license": "Open use with the source named",
       "publishers": [
         "Federal Statistical Office",
@@ -519,10 +719,16 @@
       "category": "boundaries",
       "name": "Bundesamt für Kartographie und Geodäsie",
       "url": "https://www.bkg.bund.de/",
-      "countries": ["DE"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "DE"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Datenlizenz Deutschland – Namensnennung 2.0",
-      "publishers": ["Bundesamt für Kartographie und Geodäsie"],
+      "publishers": [
+        "Bundesamt für Kartographie und Geodäsie"
+      ],
       "quote": {
         "text": "The Federal Agency for Cartography and Geodesy (BKG) is a technical agency under the Federal Ministry of the Interior and Community and a modern competence and service center.",
         "url": "https://bkg.bund.de/EN/About-BKG/about-bkg.html",
@@ -534,8 +740,12 @@
       "category": "boundaries",
       "name": "Institut national de l'information géographique et forestière",
       "url": "https://www.ign.fr/",
-      "countries": ["FR"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "FR"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Licence Ouverte 2.0",
       "publishers": [
         "Institut national de l'information géographique et forestière"
@@ -551,10 +761,17 @@
       "category": "boundaries",
       "name": "Ordnance Survey",
       "url": "https://www.ordnancesurvey.co.uk/",
-      "countries": ["GB"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Open Government Licence v3.0",
-      "publishers": ["Ordnance Survey", "Ordnance Survey of Northern Ireland"],
+      "publishers": [
+        "Ordnance Survey",
+        "Ordnance Survey of Northern Ireland"
+      ],
       "quote": {
         "text": "We create, maintain, and distribute detailed location information for Great Britain.",
         "url": "https://www.ordnancesurvey.co.uk/about",
@@ -566,8 +783,12 @@
       "category": "boundaries",
       "name": "Statistics Canada",
       "url": "https://www.statcan.gc.ca/",
-      "countries": ["CA"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "CA"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Statistics Canada Open Licence",
       "publishers": [
         "Statistics Canada",
@@ -584,9 +805,15 @@
       "category": "boundaries",
       "name": "IBGE",
       "url": "https://www.ibge.gov.br/",
-      "countries": ["BR"],
-      "supplies": ["boundaries"],
-      "publishers": ["IBGE"],
+      "countries": [
+        "BR"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
+      "publishers": [
+        "IBGE"
+      ],
       "about": "Brazil's national statistics and geography institute, which publishes the official municipal and state boundaries."
     },
     {
@@ -594,10 +821,16 @@
       "category": "boundaries",
       "name": "ISTAT",
       "url": "https://www.istat.it/",
-      "countries": ["IT"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "IT"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["ISTAT"],
+      "publishers": [
+        "ISTAT"
+      ],
       "quote": {
         "text": "The Italian National Institute of Statistics, a public research organisation, is the main producer of official statistics in the service of citizens and policy-makers.",
         "url": "https://www.istat.it/en/about-istat/",
@@ -609,10 +842,16 @@
       "category": "boundaries",
       "name": "Eurostat",
       "url": "https://ec.europa.eu/eurostat/web/gisco",
-      "countries": ["EU"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "EU"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Free non-commercial use with the source named",
-      "publishers": ["Eurostat"],
+      "publishers": [
+        "Eurostat"
+      ],
       "quote": {
         "text": "GISCO is the Geographic Information System of the Commission. It provides the European Commission with geographical information, meeting its needs at 3 levels: EU, Member State and regional.",
         "url": "https://ec.europa.eu/eurostat/web/gisco",
@@ -624,10 +863,16 @@
       "category": "boundaries",
       "name": "swisstopo",
       "url": "https://www.swisstopo.admin.ch/",
-      "countries": ["CH"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "CH"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Open Government Data, free use with attribution",
-      "publishers": ["Federal Office of Topography swisstopo"],
+      "publishers": [
+        "Federal Office of Topography swisstopo"
+      ],
       "quote": {
         "text": "The Federal Office of Topography swisstopo is Switzerland's geoinformation centre.",
         "url": "https://www.swisstopo.admin.ch/en/",
@@ -639,10 +884,18 @@
       "category": "boundaries",
       "name": "data.gouv.fr",
       "url": "https://www.data.gouv.fr/",
-      "countries": ["FR"],
-      "supplies": ["results", "boundaries"],
+      "countries": [
+        "FR"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
       "license": "Licence Ouverte 2.0",
-      "publishers": ["data.gouv.fr", "Etalab"],
+      "publishers": [
+        "data.gouv.fr",
+        "Etalab"
+      ],
       "about": "France's open data portal, which hosts the Ministry of the Interior's results files and national boundary sets."
     },
     {
@@ -651,9 +904,13 @@
       "name": "Natural Earth",
       "url": "https://www.naturalearthdata.com/",
       "countries": [],
-      "supplies": ["boundaries"],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "Public domain",
-      "publishers": ["Natural Earth"],
+      "publishers": [
+        "Natural Earth"
+      ],
       "quote": {
         "text": "A global, public domain map dataset available at three scales and featuring tightly integrated vector and raster data.",
         "url": "https://github.com/nvkelso/natural-earth-vector",
@@ -666,9 +923,13 @@
       "name": "GeoNames",
       "url": "https://www.geonames.org/",
       "countries": [],
-      "supplies": ["boundaries"],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["GeoNames"],
+      "publishers": [
+        "GeoNames"
+      ],
       "quote": {
         "text": "GeoNames is integrating geographical data such as names of places in various languages, elevation, population and others from various sources.",
         "url": "https://www.geonames.org/about.html",
@@ -679,54 +940,98 @@
       "id": "other-statistics",
       "category": "boundaries",
       "name": "Other statistical offices",
-      "countries": ["DE", "CZ", "DK", "SK", "GB"],
-      "supplies": ["results", "boundaries"],
+      "countries": [
+        "DE",
+        "CZ",
+        "DK",
+        "SK",
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
       "about": "National and state statistical offices that publish election results or the population and area figures behind them.",
-      "isGroup": true,
       "match": "Statisti|[SsŠš]tatistick|Records of Scotland|Research Agency",
-      "rank": 5
+      "rank": 5,
+      "is_group": true
     },
     {
       "id": "mapping",
       "category": "boundaries",
       "name": "Mapping, GIS, and redistricting offices",
-      "countries": ["US", "GB", "DE", "IE", "TR", "FR", "CA"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "US",
+        "GB",
+        "DE",
+        "IE",
+        "TR",
+        "FR",
+        "CA"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "about": "Mapping agencies, county and state GIS offices, and redistricting bodies that publish the district, precinct, and ward boundaries drawn on the maps.",
-      "isGroup": true,
-      "match": "GIS\\b|^gis\\.|Geographic|Geospatial|FirstMap|Spatial|LOJIC|Planning|Resource Information|Geoinformation|Stadtentwicklung|Department of Agriculture$|Revenue and Fiscal|Economic and Demographic|Reapportionment|Redistricting|Boundary Commission|Kadastro|Tailte Éireann|Royal Commission|Finances publiques",
-      "rank": 4
+      "match": "GIS\\y|^gis\\.|Geographic|Geospatial|FirstMap|Spatial|LOJIC|Planning|Resource Information|Geoinformation|Stadtentwicklung|Department of Agriculture$|Revenue and Fiscal|Economic and Demographic|Reapportionment|Redistricting|Boundary Commission|Kadastro|Tailte Éireann|Royal Commission|Finances publiques",
+      "rank": 4,
+      "is_group": true
     },
     {
       "id": "ea-reconstructions",
       "category": "boundaries",
       "name": "Elections Archive reconstructions",
       "url": null,
-      "countries": ["US"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "about": "District and ward boundaries the archive rebuilt from Census voting districts and precinct results where no official shapefile of an old plan survives.",
-      "publishers": ["Elections Archive"]
+      "publishers": [
+        "Elections Archive"
+      ]
     },
     {
       "id": "records",
       "category": "records",
       "name": "Gazettes, courts, archives, and libraries",
-      "countries": ["US", "TR", "FR", "GB", "IE", "IT", "CA", "EU"],
-      "supplies": ["results", "people", "candidates"],
+      "countries": [
+        "US",
+        "TR",
+        "FR",
+        "GB",
+        "IE",
+        "IT",
+        "CA",
+        "EU"
+      ],
+      "supplies": [
+        "results",
+        "people",
+        "candidates"
+      ],
       "about": "Official gazettes, court rulings, archives, and libraries that hold certified returns, appointments, and scanned historical records.",
-      "isGroup": true,
       "match": "Supreme Court|Gazete|Gazette|Journal officiel|Anayasa|Conseil constitutionnel|legislation\\.gov\\.uk|Government Publishing|Law Revision|Archives|Library|Libraries|Historical|Historian|Glasgow Digital|Office of Governor|Prime Minister|UK Government|Public Notice|Comptroller|Local Government Finance|Judicial|judicialperformance|Yargıtay|azcourts|oscn\\.net|King's Printer|Publications Office|Belediye|Ministero della Giustizia|ExploreUK",
-      "rank": 6
+      "rank": 6,
+      "is_group": true
     },
     {
       "id": "mit-medsl",
       "category": "research",
       "name": "MIT Election Data and Science Lab",
       "url": "https://electionlab.mit.edu/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "CC0 1.0",
-      "publishers": ["MIT Election Data and Science Lab"],
+      "publishers": [
+        "MIT Election Data and Science Lab"
+      ],
       "quote": {
         "text": "By applying scientific principles to how elections are studied and administered, MEDSL aims to improve the democratic experience for all U.S. voters.",
         "url": "https://electionlab.mit.edu/about",
@@ -738,9 +1043,16 @@
       "category": "research",
       "name": "Statewide Database",
       "url": "https://statewidedatabase.org/",
-      "countries": ["US"],
-      "supplies": ["results", "boundaries"],
-      "publishers": ["Statewide Database, University of California, Berkeley"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
+      "publishers": [
+        "Statewide Database, University of California, Berkeley"
+      ],
       "quote": {
         "text": "We are responsible for collecting and processing data for California's decennial redistricting.",
         "url": "https://statewidedatabase.org/",
@@ -753,8 +1065,12 @@
       "name": "Constituency-Level Elections Archive",
       "url": "https://electiondataarchive.org/",
       "countries": [],
-      "supplies": ["results"],
-      "publishers": ["THEA, The Elections Archive"],
+      "supplies": [
+        "results"
+      ],
+      "publishers": [
+        "THEA, The Elections Archive"
+      ],
       "about": "An archive of constituency-level results for lower and upper chamber elections around the world, compiled from official sources."
     },
     {
@@ -762,10 +1078,17 @@
       "category": "research",
       "name": "Voting and Election Science Team",
       "url": "https://dataverse.harvard.edu/dataverse/electionscience",
-      "countries": ["US"],
-      "supplies": ["results", "boundaries"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "boundaries"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["Voting and Election Science Team"],
+      "publishers": [
+        "Voting and Election Science Team"
+      ],
       "about": "A team of researchers that joins precinct results to precinct boundaries for every state and publishes them as open shapefiles."
     },
     {
@@ -773,10 +1096,16 @@
       "category": "research",
       "name": "Carl Klarner's state legislative returns",
       "url": "https://doi.org/10.7910/DVN/3WZFK9",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "CC0 1.0",
-      "publishers": ["Carl Klarner"],
+      "publishers": [
+        "Carl Klarner"
+      ],
       "about": "A dataset of state legislative election returns for every state since 1967, compiled by Carl Klarner."
     },
     {
@@ -784,10 +1113,17 @@
       "category": "research",
       "name": "Harvard Election Data Archive",
       "url": "https://dataverse.harvard.edu/dataverse/eda",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "CC BY 3.0",
-      "publishers": ["Harvard Election Data Archive", "Election Data Analysis"],
+      "publishers": [
+        "Harvard Election Data Archive",
+        "Election Data Analysis"
+      ],
       "about": "Precinct-level results for American state and federal elections in the 2000s, assembled by researchers at Harvard along with matching precinct maps."
     },
     {
@@ -796,9 +1132,13 @@
       "name": "ParlGov",
       "url": "https://www.parlgov.org/",
       "countries": [],
-      "supplies": ["parties"],
+      "supplies": [
+        "parties"
+      ],
       "license": "CC0 1.0",
-      "publishers": ["ParlGov (Döring, Huber, and Manow)"],
+      "publishers": [
+        "ParlGov (Döring, Huber, and Manow)"
+      ],
       "quote": {
         "text": "ParlGov is a data infrastructure with information about EU and OECD democracies from 1900 to 2023.",
         "url": "https://www.parlgov.org/",
@@ -810,10 +1150,16 @@
       "category": "research",
       "name": "Centre de données socio-politiques",
       "url": "https://cdsp.sciences-po.fr/",
-      "countries": ["FR"],
-      "supplies": ["results"],
+      "countries": [
+        "FR"
+      ],
+      "supplies": [
+        "results"
+      ],
       "license": "ODbL 1.0",
-      "publishers": ["Centre de données socio-politiques, Sciences Po"],
+      "publishers": [
+        "Centre de données socio-politiques, Sciences Po"
+      ],
       "quote": {
         "text": "Founded in 2005, the Centre for Sociopolitical Data provides a range of data-related infrastructures and services for the social sciences.",
         "url": "https://cdsp.sciences-po.fr/en/",
@@ -825,10 +1171,16 @@
       "category": "research",
       "name": "MGGG Redistricting Lab",
       "url": "https://mggg.org/",
-      "countries": ["US"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "ODbL 1.0",
-      "publishers": ["MGGG Redistricting Lab"],
+      "publishers": [
+        "MGGG Redistricting Lab"
+      ],
       "quote": {
         "text": "We research data science interventions – better mechanisms, better models, better metrics – for democracy.",
         "url": "https://www.mggg.org/",
@@ -840,9 +1192,15 @@
       "category": "research",
       "name": "ARK Northern Ireland Elections",
       "url": "https://www.ark.ac.uk/elections/",
-      "countries": ["GB"],
-      "supplies": ["results"],
-      "publishers": ["ARK Northern Ireland Elections"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
+      "publishers": [
+        "ARK Northern Ireland Elections"
+      ],
       "quote": {
         "text": "Thanks to the generosity of the McDougall Trust, and the support of the Centre for Data Digitisation and Analysis at QUB, the Northern Ireland Elections site is now able to offer Excel spreadsheets covering every count of every full election in Northern Ireland since 1973.",
         "url": "https://www.ark.ac.uk/elections/",
@@ -854,8 +1212,12 @@
       "category": "research",
       "name": "CAIN, Ulster University",
       "url": "https://cain.ulster.ac.uk/",
-      "countries": ["GB"],
-      "supplies": ["results"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [
         "CAIN, Ulster University",
         "CAIN (Conflict Archive on the Internet), Ulster University",
@@ -868,15 +1230,36 @@
       }
     },
     {
+      "id": "sage",
+      "category": "research",
+      "name": "Small-Area Global Elections (SAGE) Dataset",
+      "url": "https://doi.org/10.7910/DVN/YGJR1L",
+      "countries": [],
+      "supplies": [
+        "results"
+      ],
+      "license": "CC0 1.0",
+      "publishers": [
+        "Noah Dasanaike, Harvard University"
+      ],
+      "about": "A dataset of election results at the smallest areas each country reports (such as polling stations and precincts), compiled by Noah Dasanaike at Harvard from official sources in countries around the world."
+    },
+    {
       "id": "other-research",
       "category": "research",
       "name": "Other research and scholarship",
       "countries": [],
-      "supplies": ["results", "boundaries", "people"],
+      "supplies": [
+        "results",
+        "boundaries",
+        "people"
+      ],
       "about": "Datasets, papers, and books by scholars and research centers, each cited for the specific results or boundaries taken from it.",
-      "isGroup": true,
-      "kinds": ["academic"],
-      "rank": 1
+      "kinds": [
+        "academic"
+      ],
+      "rank": 1,
+      "is_group": true
     },
     {
       "id": "wikipedia",
@@ -884,7 +1267,11 @@
       "name": "Wikipedia",
       "url": "https://www.wikipedia.org/",
       "countries": [],
-      "supplies": ["results", "people", "parties"],
+      "supplies": [
+        "results",
+        "people",
+        "parties"
+      ],
       "license": "CC BY-SA 4.0",
       "publishers": [
         "Wikipedia",
@@ -906,9 +1293,14 @@
       "name": "Wikidata",
       "url": "https://www.wikidata.org/",
       "countries": [],
-      "supplies": ["people", "parties"],
+      "supplies": [
+        "people",
+        "parties"
+      ],
       "license": "CC0 1.0",
-      "publishers": ["Wikidata"],
+      "publishers": [
+        "Wikidata"
+      ],
       "quote": {
         "text": "Wikidata is a free, collaborative, multilingual, secondary knowledge base, collecting structured data to provide support for Wikipedia, Wikimedia Commons, the other wikis of the Wikimedia movement, and to anyone in the world.",
         "url": "https://www.wikidata.org/wiki/Wikidata:Introduction",
@@ -921,9 +1313,14 @@
       "name": "Wikimedia Commons",
       "url": "https://commons.wikimedia.org/",
       "countries": [],
-      "supplies": ["people", "parties"],
+      "supplies": [
+        "people",
+        "parties"
+      ],
       "license": "Per file: public domain, CC0, CC BY, or CC BY-SA",
-      "publishers": ["Wikimedia Commons"],
+      "publishers": [
+        "Wikimedia Commons"
+      ],
       "about": "A shared library of freely licensed images, including official portraits and party logos."
     },
     {
@@ -931,8 +1328,12 @@
       "category": "reference",
       "name": "OpenElections",
       "url": "https://openelections.net/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [
         "OpenElections",
         "Washington county auditors and OpenElections"
@@ -948,10 +1349,17 @@
       "category": "reference",
       "name": "Democracy Club",
       "url": "https://democracyclub.org.uk/",
-      "countries": ["GB"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["Democracy Club"],
+      "publishers": [
+        "Democracy Club"
+      ],
       "quote": {
         "text": "Democracy Club was set up in 2015 as a non-partisan non-profit to help voters find the crucial information they need on election day, regardless of how they vote.",
         "url": "https://democracyclub.org.uk/",
@@ -964,9 +1372,13 @@
       "name": "Unicode CLDR",
       "url": "https://cldr.unicode.org/",
       "countries": [],
-      "supplies": ["reference"],
+      "supplies": [
+        "reference"
+      ],
       "license": "Unicode License v3",
-      "publishers": ["Unicode CLDR"],
+      "publishers": [
+        "Unicode CLDR"
+      ],
       "quote": {
         "text": "CLDR (Common Locale Data & Rules) supplies key information and structures critical for programs and operating systems around the world to ensure that they feel natural, no matter which language users speak or where they live.",
         "url": "https://cldr.unicode.org/",
@@ -978,10 +1390,16 @@
       "category": "reference",
       "name": "The @unitedstates project",
       "url": "https://github.com/unitedstates",
-      "countries": ["US"],
-      "supplies": ["people"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "people"
+      ],
       "license": "CC0 1.0",
-      "publishers": ["The @unitedstates project"],
+      "publishers": [
+        "The @unitedstates project"
+      ],
       "about": "A volunteer project that keeps open data on every member of Congress, from 1789 to today."
     },
     {
@@ -989,9 +1407,15 @@
       "category": "reference",
       "name": "National Conference of State Legislatures",
       "url": "https://www.ncsl.org/",
-      "countries": ["US"],
-      "supplies": ["reference"],
-      "publishers": ["National Conference of State Legislatures"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "reference"
+      ],
+      "publishers": [
+        "National Conference of State Legislatures"
+      ],
       "quote": {
         "text": "NCSL represents the legislatures in the states, territories and commonwealths of the U.S. Its mission is to advance the effectiveness, independence and integrity of legislatures and to foster interstate cooperation and facilitate the exchange of information among legislatures.",
         "url": "https://www.ncsl.org/about-us",
@@ -1003,9 +1427,16 @@
       "category": "reference",
       "name": "Election Demon",
       "url": "http://www.election.demon.co.uk/",
-      "countries": ["GB"],
-      "supplies": ["results"],
-      "publishers": ["Election Demon", "David Boothroyd"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
+      "publishers": [
+        "Election Demon",
+        "David Boothroyd"
+      ],
       "about": "David Boothroyd's compilation of returning officers' declarations, the source for Northern Ireland House of Commons results from 1921 to 1972, Welsh Assembly results from 1999 to 2003, and London's European Parliament results from 1979 to 1999."
     },
     {
@@ -1013,10 +1444,17 @@
       "category": "reference",
       "name": "Local Elections Archive Project",
       "url": "https://www.andrewteale.me.uk/leap/",
-      "countries": ["GB"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "license": "CC BY-SA 3.0",
-      "publishers": ["Andrew Teale"],
+      "publishers": [
+        "Andrew Teale"
+      ],
       "about": "Andrew Teale's archive of British local election results, the source for ward-level council results from 2002 to 2024 and for the first and second preferences in directly elected mayoral contests."
     },
     {
@@ -1024,9 +1462,15 @@
       "category": "reference",
       "name": "Election Polling",
       "url": "https://www.electionpolling.co.uk/",
-      "countries": ["GB"],
-      "supplies": ["results"],
-      "publishers": ["Election Polling"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "results"
+      ],
+      "publishers": [
+        "Election Polling"
+      ],
       "about": "The source for the 1975 European Community membership referendum results by counting area."
     },
     {
@@ -1034,10 +1478,16 @@
       "category": "reference",
       "name": "Open Council Data UK",
       "url": "https://www.opencouncildata.co.uk/",
-      "countries": ["GB"],
-      "supplies": ["reference"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "reference"
+      ],
       "license": "CC BY-SA 4.0",
-      "publishers": ["Open Council Data UK"],
+      "publishers": [
+        "Open Council Data UK"
+      ],
       "about": "The source for the number of councillors on each British council from 2016 to 2026."
     },
     {
@@ -1045,10 +1495,16 @@
       "category": "reference",
       "name": "UK Parliamentary Constituencies",
       "url": "https://www.parlconst.org/",
-      "countries": ["GB"],
-      "supplies": ["boundaries"],
+      "countries": [
+        "GB"
+      ],
+      "supplies": [
+        "boundaries"
+      ],
       "license": "CC BY 4.0",
-      "publishers": ["parlconst.org"],
+      "publishers": [
+        "parlconst.org"
+      ],
       "about": "Maps of UK parliamentary constituencies since 1885, the source for historical constituency boundaries."
     },
     {
@@ -1056,8 +1512,12 @@
       "category": "reference",
       "name": "Dave Leip's Atlas of U.S. Presidential Elections",
       "url": "https://uselectionatlas.org/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [],
       "about": "One of the compilations that Wikipedia's state-by-state presidential results tables cite, which the archive uses for some presidential results by state."
     },
@@ -1066,8 +1526,12 @@
       "category": "reference",
       "name": "Ballotpedia",
       "url": "https://ballotpedia.org/",
-      "countries": ["US"],
-      "supplies": ["results"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results"
+      ],
       "publishers": [],
       "about": "The source of the figures in Wikipedia's lists of ballot measures by year, which the archive uses and which transcribe each state's canvass."
     },
@@ -1075,56 +1539,96 @@
       "id": "other-reference",
       "category": "reference",
       "name": "Other community projects",
-      "countries": ["US"],
-      "supplies": ["results", "candidates", "boundaries"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "results",
+        "candidates",
+        "boundaries"
+      ],
       "about": "Volunteer and open projects that compile results, boundaries, or reference data.",
-      "isGroup": true,
       "match": "Soapbox|Ballot Brief",
-      "kinds": ["community", "aggregator"],
-      "rank": 12
+      "kinds": [
+        "community",
+        "aggregator"
+      ],
+      "rank": 12,
+      "is_group": true
     },
     {
       "id": "print",
       "category": "print",
       "name": "Almanacs, manuals, and printed returns",
-      "countries": ["US", "GB", "TR", "IT"],
-      "supplies": ["results"],
+      "countries": [
+        "US",
+        "GB",
+        "TR",
+        "IT"
+      ],
+      "supplies": [
+        "results"
+      ],
       "about": "Almanacs, legislative manuals, and newspapers of record that printed official returns, scanned and digitized page by page.",
-      "isGroup": true,
       "match": "Print|Co\\.|Company|& |Press|Linotyping|Book and Job|Nabu|Tribune|Journal|Eagle|Almanac|Times|Herald|Edizioni|Armstrong",
-      "kinds": ["compendium"],
-      "rank": 9
+      "kinds": [
+        "compendium"
+      ],
+      "rank": 9,
+      "is_group": true
     },
     {
       "id": "news",
       "category": "news",
       "name": "News reports",
-      "countries": ["TR", "US", "GB", "IE", "DE"],
-      "supplies": ["results", "candidates"],
+      "countries": [
+        "TR",
+        "US",
+        "GB",
+        "IE",
+        "DE"
+      ],
+      "supplies": [
+        "results",
+        "candidates"
+      ],
       "about": "News reports, each cited for one specific fact, such as a certification, a recount, or a candidate's withdrawal.",
-      "isGroup": true,
       "match": "News|TCPalm|Nugget|SouthArkansasNow|Public Radio",
-      "kinds": ["news_agency"],
-      "rank": 0
+      "kinds": [
+        "news_agency"
+      ],
+      "rank": 0,
+      "is_group": true
     },
     {
       "id": "parties",
       "category": "parties",
       "name": "Political parties",
-      "countries": ["US", "TR", "IT"],
-      "supplies": ["candidates", "results"],
+      "countries": [
+        "US",
+        "TR",
+        "IT"
+      ],
+      "supplies": [
+        "candidates",
+        "results"
+      ],
       "about": "Party committees and parties' own announcements, used for candidate lists, nominations, and delegate results.",
-      "isGroup": true,
-      "match": "Partisi|Parti\\b|Party|National Committee|Political Committee|Volkspartei",
-      "rank": 2
+      "match": "Partisi|Parti\\y|Party|National Committee|Political Committee|Volkspartei",
+      "rank": 2,
+      "is_group": true
     },
     {
       "id": "civicapi",
       "category": "live",
       "name": "civicAPI",
       "url": "https://civicapi.org/",
-      "countries": ["US"],
-      "supplies": ["live"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "live"
+      ],
       "license": "Credit with a link to civicapi.org",
       "publishers": [],
       "quote": {
@@ -1137,10 +1641,13 @@
       "id": "official-feeds",
       "category": "live",
       "name": "Official election-night results",
-      "countries": ["US"],
-      "supplies": ["live"],
+      "countries": [
+        "US"
+      ],
+      "supplies": [
+        "live"
+      ],
       "about": "The election-night results pages of state and county election offices, read every few minutes while votes are counted.",
-      "isGroup": true,
       "feeds": [
         {
           "name": "Alabama Secretary of State",
@@ -1206,7 +1713,10 @@
           "name": "Hawaii Office of Elections",
           "url": "https://elections.hawaii.gov/election-results/"
         },
-        { "name": "Idaho Secretary of State", "url": "https://voteidaho.gov" },
+        {
+          "name": "Idaho Secretary of State",
+          "url": "https://voteidaho.gov"
+        },
         {
           "name": "Illinois State Board of Elections",
           "url": "https://elections.il.gov/ElectionOperations/ElectionResults.aspx"
@@ -1327,7 +1837,8 @@
           "name": "Wyoming Secretary of State",
           "url": "https://sos.wyo.gov/Elections/Docs/2026/2026GeneralResults.aspx"
         }
-      ]
+      ],
+      "is_group": true
     }
   ]
 }

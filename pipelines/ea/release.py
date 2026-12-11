@@ -114,9 +114,10 @@ ENTITIES = [
     "census_match",
     "census_date",
     "census_world",
+    "source_catalog",
 ]
 BY_RESULT_SET = {"result_set": "k", "outcome": "result_set_id", "value_locator": "result_set_k"}
-SOURCE_COLUMNS = ["id", "kind", "publisher", "title", "url", "license", "license_url", "attribution"]
+SOURCE_COLUMNS = ["id", "kind", "publisher", "title", "url", "license", "license_url", "attribution", "catalog_id"]
 CHANGESET_COLUMNS = ["id", "pipeline", "pipeline_version", "kind", "summary", "created_at", "published_at"]
 TYPES: dict[str, pl.DataType] = {
     "integer": pl.Int32(),
@@ -1139,7 +1140,14 @@ def build(version: str, reason: str | None = None) -> str:
             "source",
             "",
             _columns(conn, "source", SOURCE_COLUMNS),
-            sql.SQL("select * from source where id = any({})").format(sql.Literal(sorted(used))),
+            sql.SQL(
+                "select {}, e.catalog_id from source s left join source_entry e on e.source_id = s.id where s.id = any({})"
+            ).format(
+                sql.SQL(", ").join(
+                    sql.SQL("s.{}").format(sql.Identifier(c)) for c in SOURCE_COLUMNS if c != "catalog_id"
+                ),
+                sql.Literal(sorted(used)),
+            ),
             ["id"],
         )
         writer.table(
